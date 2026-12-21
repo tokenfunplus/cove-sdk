@@ -1,0 +1,211 @@
+import { strict as assert } from "node:assert";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import vm from "node:vm";
+import { createMockCove } from "@cove/sdk/mock";
+
+const source = await readFile(new URL("../dist/host/cove-sdk.js", import.meta.url), "utf8");
+function host({ phone = false } = {}) {
+  const messages = [];
+  const events = {};
+  const timers = new Set();
+  const parent = {
+    postMessage(data) {
+      messages.push(structuredClone(data));
+    },
+  };
+  class MessagePort {
+    postMessage(data) {
+      parent.postMessage(data);
+    }
+  }
+  const window = phone ? { covePhonePort: new MessagePort() } : {};
+  const document = { documentElement: { dataset: {}, style: { setProperty() {} } } };
+  let tick;
+  vm.runInNewContext(source.replaceAll("__COVE_HOST_VERSION__", "test-host"), {
+    window,
+    parent,
+    document,
+    MessagePort,
+    crypto: { randomUUID },
+    addEventListener(name, listener) {
+      events[name] = listener;
+    },
+    setInterval(callback) {
+      tick = callback;
+      return 1;
+    },
+    clearInterval() {
+      tick = undefined;
+    },
+    setTimeout(expire, ms) {
+      const timer = { expire, ms };
+      timers.add(timer);
+      return timer;
+    },
+    clearTimeout(timer) {
+      timers.delete(timer);
+    },
+  });
+  const send = (data, source = parent) =>
+    (phone ? window.covePhonePort.onmessage : events.message)({
+      source,
+      data: { namespace: "cove-spike", ...data },
+    });
+  const { documentId } = messages[0];
+  return { sdk: window.cove, documentId, timers, messages, events, send, retry: () => tick?.() };
+}
+
+function methods(api) {
+  return Object.entries(api)
+    .flatMap(([group, entries]) =>
+      typeof entries === "object" && group !== "mock"
+        ? Object.keys(entries)
+            .filter(key => typeof entries[key] === "function")
+            .map(key => group + "." + key)
+        : [],
+    )
+    .sort();
+}
+
+test("host script is self-contained, versioned for Cove and exposes the full mock surface", () => {
+  const { sdk } = host();
+  assert.equal(sdk.version, "test-host");
+  assert.equal(source.match(/sdkVersion: "([^"]+)"/)?.[1], "1.23.0");
+  assert.equal(sdk.sdkVersion, "1.23.0");
+  assert.equal(methods(sdk).length, 60);
+  assert.deepEqual(methods(sdk), methods(createMockCove()));
+  assert.ok(Object.isFrozen(sdk) && Object.isFrozen(sdk.sql));
+});
+
+test("startup requires theme and context, ignores unrelated frames and stale document data", async () => {
+  const h = host();
+  let ready = false;
+  h.sdk.ready.then(() => {
+    ready = true;
+  });
+  await h.send({ type: "theme", value: "light" });
+  await h.send({ type: "host-context", value: { width: 900 } }, {});
+  await h.send({ type: "host-context", value: { suggestedText: { text: "stale" } } });
+  await h.send({ type: "host-context", documentId: "old", value: { width: 500 } });
+  assert.equal(ready, false);
+  assert.equal(h.sdk.ui.getContext().width, 0);
+  await h.send({ type: "host-context", documentId: h.documentId, value: { width: 320 } });
+  await h.sdk.ready;
+  assert.equal(h.sdk.ui.getContext().width, 320);
+  const silent = host();
+  for (let i = 0; i < 42; i++) silent.retry();
+  await assert.rejects(silent.sdk.ready, /Reopen/);
+  assert.equal(silent.messages.length, 40);
+});
+
+test("SQL request envelopes, parallel responses, error codes and timeouts preserve a single write", async () => {
+  const h = host();
+  const a = h.sdk.sql.query("SELECT ?", [1]);
+  const b = h.sdk.sql.execute("INSERT INTO t VALUES (?)", [2]);
+  const [first, second] = h.messages.slice(-2);
+  assert.deepEqual(first.params, { statement: { sql: "SELECT ?", params: [1] } });
+  assert.equal(second.documentId, undefined);
+  await h.send({ type: "response", id: second.id, error: "Denied", code: "blocked" });
+  await assert.rejects(b, { message: "Denied", code: "blocked" });
+  const rows = [{ id: 1 }];
+  await h.send({ type: "response", id: first.id, value: { rows } });
+  assert.equal(await a, rows);
+  assert.equal(h.timers.size, 0);
+  const write = h.sdk.sql.execute("DELETE FROM t");
+  const [timer] = h.timers;
+  assert.equal(timer.ms, 10000);
+  timer.expire();
+  await assert.rejects(write, /interrupted/);
+  h.retry();
+  assert.equal(h.messages.filter(m => m.params?.statement?.sql === "DELETE FROM t").length, 1);
+});
+
+test("failed sends release pending slots, and closing a page rejects every outstanding review", async () => {
+  const h = host();
+  await assert.rejects(h.sdk.ui.confirm({ title: "test", uncloneable() {} }), /clone/i);
+  assert.equal(h.timers.size, 0);
+  const pending = Array.from({ length: 32 }, () => h.sdk.files.open());
+  await assert.rejects(h.sdk.files.open(), /Too many/);
+  h.events.pagehide({ persisted: false });
+  await Promise.all(pending.map(p => assert.rejects(p, /cancelled/)));
+  assert.equal(h.timers.size, 0);
+});
+
+test("desktop OCR discards provided images and phone requests retain their port across cache restoration", async () => {
+  for (const phone of [false, true]) {
+    const h = host({ phone });
+    await h.send({ type: "host-context", value: { methods: ["images.extractText", "local.table"] } });
+    const pending = h.sdk.images.extractText({ image: "test" });
+    const request = h.messages.at(-1);
+    assert.deepEqual(request.params, phone ? { image: "test" } : {});
+    assert.equal(request.documentId, h.documentId);
+    if (phone) {
+      await assert.rejects(h.sdk.local.table(), /Mac/);
+      h.events.pagehide({ persisted: true });
+      h.events.pageshow({ persisted: true });
+    }
+    await h.send({ type: "response", id: request.id, documentId: "stale", value: 1 });
+    await h.send({ type: "response", id: request.id, documentId: h.documentId, value: null });
+    assert.equal(await pending, null);
+  }
+});
+
+test("phone acknowledgements match desktop objects and keep host errors intact", async () => {
+  const h = host({ phone: true });
+  await h.send({
+    type: "host-context",
+    value: { phone: true, connected: true, methods: ["ui.toast", "speech.stop"] },
+  });
+  for (const [call, method, key] of [
+    [() => h.sdk.ui.toast("Saved"), "ui.toast", "ok"],
+    [() => h.sdk.speech.stop(), "speech.stop", "stopped"],
+  ]) {
+    for (const value of [true, false, { [key]: true, extra: 1 }]) {
+      const pending = call();
+      const request = h.messages.at(-1);
+      assert.equal(request.method, method);
+      await h.send({ type: "response", id: request.id, value });
+      const result = await pending;
+      if (typeof value === "boolean") assert.deepEqual({ ...result }, { [key]: value });
+      else assert.equal(result, value);
+    }
+    const pending = call();
+    await h.send({ type: "response", id: h.messages.at(-1).id, error: "Denied", code: "blocked" });
+    await assert.rejects(pending, { message: "Denied", code: "blocked" });
+  }
+  assert.equal(h.timers.size, 0);
+});
+
+test("disconnected phone requests are rejected before sending and never replayed", async () => {
+  const h = host({ phone: true });
+  await h.send({ type: "host-context", value: { phone: true, connected: false, methods: ["sql.execute"] } });
+  await assert.rejects(h.sdk.sql.execute("DELETE FROM notes"), /Connection interrupted/);
+  await h.send({ type: "host-context", value: { connected: true } });
+  assert.equal(h.messages.filter(m => m.type === "request").length, 0);
+  const pending = h.sdk.sql.execute("DELETE FROM notes");
+  const request = h.messages.at(-1);
+  assert.equal(request.method, "sql.execute");
+  await h.send({ type: "response", id: request.id, value: { changes: 1 } });
+  assert.equal((await pending).changes, 1);
+});
+
+test("host errors expose only fixed categories and action results use their invocation ID", async () => {
+  const h = host();
+  h.events.error({ message: "private" });
+  h.events.unhandledrejection({ reason: "private" });
+  assert.deepEqual(
+    h.messages.slice(-2).map(m => m.kind),
+    ["script_error", "promise_rejection"],
+  );
+  assert(!JSON.stringify(h.messages).includes("private"));
+  h.sdk.actions.register("show", async input => ({ text: input.message }));
+  await h.send({ type: "invoke", id: "turn", name: "show", input: { message: "hello" } });
+  assert.deepEqual(h.messages.at(-1), {
+    namespace: "cove-spike",
+    type: "action-result",
+    id: "turn",
+    value: { text: "hello" },
+  });
+});

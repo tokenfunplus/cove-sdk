@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.tgz
+*.coveapp
+*.tsbuildinfo
+.DS_Store

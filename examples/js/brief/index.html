@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Brief</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="/cove-sdk.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="currentColor" />
+          <path d="M8 10h16M8 16h12M8 22h7" stroke="var(--paper)" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <h1>Brief</h1>
+        <span id="mode">On device</span>
+      </header>
+      <div id="demo" hidden>
+        <p>
+          Mock preview uses the first sentence of each line. It runs without a model or a Cove connection.
+        </p>
+        <button type="button" id="sample">Use sample notes</button>
+      </div>
+      <label for="notes">Notes</label>
+      <textarea
+        id="notes"
+        rows="7"
+        placeholder="Paste a few paragraphs or meeting notes…"
+        maxlength="8000"
+      ></textarea>
+      <div class="row">
+        <button id="generate" disabled>Summarize</button>
+        <button id="cancel" hidden>Stop</button>
+      </div>
+      <p id="status" role="status">Connecting…</p>
+      <label for="result">Summary</label>
+      <textarea id="result" rows="5" placeholder="Review and edit the summary here."></textarea>
+      <button id="draft" disabled>Add to chat draft</button>
+      <section id="preview" hidden>
+        <h2>Mock chat draft</h2>
+        <pre></pre>
+      </section>
+    </main>
+  </body>
+</html>

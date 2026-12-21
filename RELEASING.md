@@ -1,0 +1,89 @@
+# JavaScript SDK releases
+
+## Version policy
+
+`js/package.json` owns the package version and the corresponding tag is
+`js-v<version>`. Use a patch for compatible fixes and a minor for new
+features. During 0.x flag breaking changes in a new minor with migration
+notes. After 1.0 use a major for breaking changes. Never replace published
+bytes under an existing version.
+
+The host API version in `js/src/methods.ts` changes with the Cove contract.
+Coordinate changes with the host registry and tests. The installed host
+substitutes its own release version at runtime. Never substitute it while
+building release assets.
+
+## Prepare and verify locally
+
+Install the pinned dependencies from the repository root. Set the proposed
+tag to exercise the same version check as CI.
+
+```sh
+make install
+make test-host
+SDK_RELEASE_TAG=js-v0.1.0 make release
+(cd js/dist/release && shasum -a 256 -c SHA256SUMS)
+```
+
+Use the proposed version for each subsequent release. For a different Cove
+checkout or revision, build first and run
+`node js/scripts/compare-host.mjs /path/to/cove COMMIT` from the SDK root.
+The default test uses a pinned commit in the sibling Cove checkout.
+
+The output in `js/dist/release` contains the npm tarball, host runtime,
+global declarations, host manifest and SHA256SUMS. The release command
+performs an offline publish dry run, installs the tarball outside the repo,
+type-checks both entry points and bundles Brief in `js/dist/consumer/brief`.
+It does not create a tag or upload files.
+
+## Verify in Cove
+
+Use the artifacts from the same release throughout. Obtain the digest of
+`manifest.json` from the reviewed build. In the Cove checkout run
+
+```sh
+pnpm sync:sdk --from "$SDK/js/dist/release" --version 0.1.0 --sha256 "$MANIFEST_SHA256"
+make check
+make test-scripts
+make test-service
+mkdir -p .artifacts
+(cd services/local-service && ../../scripts/go build -o ../../.artifacts/coveapp-preview ./cmd/coveapp)
+```
+
+Use the absolute paths to the rebuilt CLI and a Chromium browser in the SDK
+checkout. The test packs and validates Brief, loads the sandbox, generates a
+summary and checks the exact edited text in the preview draft.
+
+```sh
+export COVEAPP_BIN=/path/to/cove/.artifacts/coveapp-preview
+export COVE_BROWSER_BIN=/path/to/chromium
+cd js
+pnpm test:preview
+COVE_MODEL_ENDPOINT=http://127.0.0.1:8080/v1 COVE_MODEL_ID=YOUR_MODEL pnpm test:preview
+```
+
+The first run uses simulation. The second requires a running loopback
+OpenAI-compatible model and checks for content from the synthetic notes.
+Use the `sdk-brief` scenario in Cove's development guide for the installed
+archive, a managed model and an editable Chat draft. Verify the host lock,
+generated JavaScript and global declarations together. Keep generated host
+artifacts out of the Mini App.
+
+## Distribution
+
+1. Review the package contents, author kit, real-model results and changes to
+   grants. Record the SDK commit, Cove commit and digest in the release notes.
+2. After release approval, tag the reviewed commit with the matching
+   `js-v<version>`. CI checks the version and saves a build artifact. To
+   create a draft, dispatch the **JavaScript SDK** workflow at that tag
+   using `gh workflow run check.yml --ref js-v0.1.0`. Branches and ordinary
+   pushes only run build checks. Compare the draft checksums with the reviewed
+   build before a maintainer publishes it.
+3. The tarball is installable directly. Registry publication is optional and
+   manual. Confirm ownership of the `@cove` scope, the intended registry,
+   access and distribution approval first. From the verified asset directory
+   use `npm publish ./cove-sdk-0.1.0.tgz --access restricted` for restricted
+   distribution. No registry credentials are needed in CI.
+4. To roll back, restore the prior Cove pin and both corresponding files.
+   Reinstall the previous verified tarball. Correct published problems in a
+   new version.
