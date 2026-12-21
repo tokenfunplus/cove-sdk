@@ -71,15 +71,27 @@ test("translator mock handles samples only and never ships with the hosted examp
 
 test("translator keeps the reviewed result and status across host resize events", async () => {
   const { createMockCove } = await import("../dist/mock.js");
-  const cove = createMockCove({ handlers: { "ai.generateLocal": () => "Bonjour" } });
+  let prompt;
+  const cove = createMockCove({
+    handlers: {
+      "ai.generateLocal": text => {
+        prompt = text;
+        return "Bonjour";
+      },
+    },
+  });
   const node = await loadExample("translator", { cove });
   node("#language").value = "French";
   node("#sample").onclick();
   await node("#translate").onclick();
   cove.mock.setContext({ width: 320 });
+  assert.match(prompt, /entire translation in French/);
   assert.equal(node("#result").value, "Bonjour");
   assert.match(node("#status").textContent, /Review the translation/);
+  node("#language").value = "Chinese";
   node("#language").onchange();
   assert.equal(node("#result").value, "");
   assert.match(node("#status").textContent, /Choose a language/);
+  await node("#translate").onclick();
+  assert.match(prompt, /entire translation in Simplified Chinese/);
 });

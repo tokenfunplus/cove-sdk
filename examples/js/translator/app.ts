@@ -53,10 +53,11 @@ export async function start(cove: CoveSDK, hint = "Choose a language, then trans
     message = "Translating…";
     refresh();
     try {
+      const target = language.value === "Chinese" ? "Simplified Chinese" : language.value;
       const prompt =
-        "Translate the following text into " +
-        language.value +
-        ". Return only the translation.\n\n" +
+        `Translate the following text into ${language.value}. ` +
+        `Write the entire translation in ${target}, including greetings. ` +
+        "Output only the translated text.\n\n" +
         source.value.trim();
       result.value = await cove.ai.generateLocal(prompt);
       message = "Review the translation before using it.";
