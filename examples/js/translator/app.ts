@@ -1,4 +1,4 @@
-import type { CoveSDK } from "@cove/sdk";
+import type { CoveSDK } from "@tokenfunplus/cove-sdk";
 
 const source = document.querySelector<HTMLTextAreaElement>("#source")!;
 const language = document.querySelector<HTMLSelectElement>("#language")!;

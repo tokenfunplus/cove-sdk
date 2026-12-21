@@ -5,13 +5,14 @@ import { fileURLToPath } from "node:url";
 
 process.chdir(fileURLToPath(new URL("./", import.meta.url)));
 const {
+  name: sdkName,
   version,
   devDependencies: { esbuild, typescript },
 } = JSON.parse(await readFile("../js/package.json", "utf8"));
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist");
 await copyFile("../LICENSE", "dist/LICENSE");
-const tarball = "cove-sdk-" + version + ".tgz";
+const tarball = sdkName.replace(/^@/, "").replace("/", "-") + "-" + version + ".tgz";
 if (process.argv[2]) {
   // The release pipeline supplies the exact tarball it already tested.
   await copyFile(process.argv[2], "dist/" + tarball);

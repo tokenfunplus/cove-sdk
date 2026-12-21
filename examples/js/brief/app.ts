@@ -1,4 +1,4 @@
-import type { CoveSDK } from "@cove/sdk";
+import type { CoveSDK } from "@tokenfunplus/cove-sdk";
 
 const notes = document.querySelector<HTMLTextAreaElement>("#notes")!;
 const result = document.querySelector<HTMLTextAreaElement>("#result")!;

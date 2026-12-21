@@ -1,11 +1,11 @@
-# @cove/sdk
+# @tokenfunplus/cove-sdk
 
 Use typed JavaScript bindings for the Mini App API provided by Cove. The
 package has no runtime dependencies. It includes a separate mock for tests.
 
 ## Quick start
 
-Obtain a verified `cove-sdk-*.tgz` from a release or build it with
+Obtain a verified `tokenfunplus-cove-sdk-*.tgz` from a release or build it with
 `make release` at the root of the SDK checkout. A registry account is
 unnecessary for a tarball installation.
 
@@ -14,7 +14,7 @@ Set `SDK` to the absolute path of the SDK checkout.
 
 ```sh
 npm init -y
-npm install "$SDK"/js/dist/release/cove-sdk-*.tgz
+npm install "$SDK"/js/dist/release/tokenfunplus-cove-sdk-*.tgz
 npm install --save-dev esbuild@0.28.2
 mkdir app
 cp "$SDK"/examples/js/brief/{host.ts,app.ts} .
@@ -65,7 +65,7 @@ Call this helper from a button handler. Render errors and let the user
 edit the returned text before a separate action adds it to Chat.
 
 ```ts
-import { cove } from "@cove/sdk";
+import { cove } from "@tokenfunplus/cove-sdk";
 
 export async function summarize(notes: string) {
   await cove.ready;
@@ -96,7 +96,7 @@ Pass the mock into your application as a `CoveSDK`. Only supplied handlers
 and the applicable built-in methods are available. No global is installed.
 
 ```ts
-import { createMockCove } from "@cove/sdk/mock";
+import { createMockCove } from "@tokenfunplus/cove-sdk/mock";
 
 const sdk = createMockCove({
   handlers: { "ai.generateLocal": prompt => "Summary of " + prompt },

@@ -20,7 +20,10 @@ for (const example of ["brief", "translator"]) {
     );
     await build({
       entryPoints: [source + (mock ? "demo.ts" : "host.ts")],
-      alias: { "@cove/sdk/mock": resolve("dist/mock.js"), "@cove/sdk": resolve("dist/index.js") },
+      alias: {
+        "@tokenfunplus/cove-sdk/mock": resolve("dist/mock.js"),
+        "@tokenfunplus/cove-sdk": resolve("dist/index.js"),
+      },
       bundle: true,
       format: "iife",
       target: "es2022",

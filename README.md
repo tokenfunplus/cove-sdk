@@ -16,7 +16,8 @@ drafts. The host owns permissions, model selection and storage.
 ## Create a Mini App
 
 From the SDK checkout, use Node.js 24.22.1, pnpm 10.11.0 and Make.
-The CLI uses a bundled SDK tarball and installs TypeScript and esbuild with npm.
+The `@tokenfunplus/create-cove-app` CLI bundles `@tokenfunplus/cove-sdk`
+and installs TypeScript and esbuild with npm.
 
 ```sh
 make install

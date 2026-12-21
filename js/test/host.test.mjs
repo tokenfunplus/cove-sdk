@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import vm from "node:vm";
-import { createMockCove } from "@cove/sdk/mock";
+import { createMockCove } from "@tokenfunplus/cove-sdk/mock";
 
 const source = await readFile(new URL("../dist/host/cove-sdk.js", import.meta.url), "utf8");
 function host({ phone = false } = {}) {
@@ -208,4 +208,27 @@ test("host errors expose only fixed categories and action results use their invo
     id: "turn",
     value: { text: "hello" },
   });
+});
+
+test("host action dispatch selects only explicitly registered functions", async () => {
+  const h = host();
+  let calls = 0;
+  const handler = async () => ({ text: String(++calls) });
+  h.sdk.actions.register("notes.read", handler);
+  assert.throws(() => h.sdk.actions.register("bad", {}), /once with a function/);
+  assert.throws(() => h.sdk.actions.register("notes.read", handler), /once with a function/);
+
+  for (const name of ["missing", "constructor", "toString", "__proto__", ["notes.read"]]) {
+    await h.send({ type: "invoke", id: "unknown", name, input: {} });
+    const reply = h.messages.at(-1);
+    assert.equal(reply.type, "action-result");
+    assert.equal(reply.id, "unknown");
+    assert.match(reply.error, /not registered/);
+  }
+  const request = { type: "invoke", id: "valid", name: "notes.read", input: {} };
+  await h.send(request, {});
+  assert.equal(calls, 0);
+  await h.send(request);
+  assert.equal(calls, 1);
+  assert.deepEqual(h.messages.at(-1).value, { text: "1" });
 });

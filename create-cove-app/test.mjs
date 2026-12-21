@@ -28,7 +28,7 @@ test("packed CLI creates self-contained Mini Apps", async t => {
     "--ignore-scripts",
     "--no-audit",
     "--no-fund",
-    join(release, "create-cove-app-" + version + ".tgz"),
+    join(release, "tokenfunplus-create-cove-app-" + version + ".tgz"),
   );
   assert.equal(create("--version").trim(), version);
   assert.match(create("--help"), /--template/);
@@ -60,7 +60,7 @@ test("packed CLI creates self-contained Mini Apps", async t => {
       assert.equal(manifest.app, project);
       assert.equal(manifest.publisher, name === "brief" ? "example" : "local");
       assert.match(await read("index.html"), new RegExp("<title>" + manifest.name + "</title>"));
-      const archive = "cove-sdk-" + version + ".tgz";
+      const archive = "tokenfunplus-cove-sdk-" + version + ".tgz";
       assert.deepEqual(await readFile(join(cwd, "vendor", archive)), await readFile(join(release, archive)));
       const server = spawn(process.execPath, ["build.mjs", "dev"], {
         cwd,
@@ -101,7 +101,10 @@ test("packed CLI creates self-contained Mini Apps", async t => {
         run(cwd, process.env.COVEAPP_BIN, "validate", project + ".coveapp");
       }
       await writeFile(join(cwd, "src/host.ts"), 'import "./demo.js";');
-      assert.throws(() => run(cwd, process.execPath, "build.mjs", "build"), /Keep @cove\/sdk\/mock/);
+      assert.throws(
+        () => run(cwd, process.execPath, "build.mjs", "build"),
+        /Keep @tokenfunplus\/cove-sdk\/mock/,
+      );
     });
   }
 });

@@ -1,4 +1,4 @@
-import { createMockCove } from "@cove/sdk/mock";
+import { createMockCove } from "@tokenfunplus/cove-sdk/mock";
 import { showError, start } from "./app.js";
 
 document.querySelector("#mode")!.textContent = "Mock preview";

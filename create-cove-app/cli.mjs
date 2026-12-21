@@ -106,7 +106,7 @@ async function main() {
         preview: "npm run build && node build.mjs preview",
         pack: "npm run build && node build.mjs pack",
       },
-      dependencies: { "@cove/sdk": "file:vendor/" + tarball },
+      dependencies: { "@tokenfunplus/cove-sdk": "file:vendor/" + tarball },
       devDependencies: { esbuild, typescript },
     }),
   );

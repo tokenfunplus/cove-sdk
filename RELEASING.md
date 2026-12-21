@@ -32,7 +32,8 @@ The default test uses a pinned commit in the sibling Cove checkout.
 
 The output in `js/dist/release` contains the SDK and starter tarballs, host runtime,
 global declarations, host manifest and SHA256SUMS. The release command
-performs an offline publish dry run, installs the tarball outside the repo,
+performs an offline restricted publish dry run for each package, installs
+the SDK tarball outside the repo,
 type-checks both entry points and bundles Brief in `js/dist/consumer/brief`.
 It does not create a tag or upload files.
 
@@ -80,17 +81,19 @@ artifacts out of the Mini App.
 1. Review the package contents, author kit, real-model results and changes to
    grants. Record the SDK commit, Cove commit and digest in the release notes.
 2. After release approval, tag the reviewed commit with the matching
-   `js-v<version>`. CI checks the version and saves a build artifact. To
+   `js-v<version>`. CI checks the version without uploading packages. To
    create a draft, dispatch the **JavaScript SDK** workflow at that tag
    using `gh workflow run check.yml --ref js-v0.1.0`. Branches and ordinary
-   pushes only run build checks. Compare the draft checksums with the reviewed
+   pushes only run build checks. Only a manual run on a release tag uploads
+   the build artifact. Compare the draft checksums with the reviewed
    build before a maintainer publishes it.
 3. Both tarballs are installable directly. Registry publication is optional and
-   manual. Confirm ownership of the `@cove` scope, the intended registry,
-   access and distribution approval first. From the verified asset directory
-   use `npm publish ./cove-sdk-0.1.0.tgz --access restricted` for restricted
-   distribution. The starter contains the SDK, so its distribution must have
-   the same authorization. No registry credentials are needed in CI.
+   manual. Confirm write access to the `@tokenfunplus` scope, the intended
+   registry and approval for restricted distribution of both packages first.
+   The starter contains the SDK. From the verified asset directory, publish
+   `tokenfunplus-cove-sdk-0.1.0.tgz` and then
+   `tokenfunplus-create-cove-app-0.1.0.tgz` with `--access restricted`.
+   Local dry runs do not check registry permissions. CI needs no credentials.
 4. To roll back, restore the prior Cove pin and both corresponding files.
    Reinstall the previous verified tarball. Correct published problems in a
    new version.

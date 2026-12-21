@@ -9,6 +9,12 @@ import { build } from "esbuild";
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 const pkg = JSON.parse(await readFile("package.json", "utf8"));
+const creator = "../create-cove-app";
+const starter = JSON.parse(await readFile(creator + "/package.json", "utf8"));
+assert.equal(pkg.name, "@tokenfunplus/cove-sdk");
+assert.equal(starter.name, "@tokenfunplus/create-cove-app");
+assert.equal(starter.version, pkg.version);
+for (const manifest of [pkg, starter]) assert.equal(manifest.publishConfig?.access, "restricted");
 const tag = "js-v" + pkg.version;
 if (process.env.SDK_RELEASE_TAG && process.env.SDK_RELEASE_TAG !== tag) {
   throw new Error("Expected the release tag " + tag);
@@ -30,22 +36,26 @@ function npm(cwd, ...args) {
     encoding: "utf8",
   });
 }
+function checkPublish(archive, manifest) {
+  assert.equal(archive.name, manifest.name);
+  assert.equal(archive.version, manifest.version);
+  npm(
+    consumer,
+    "publish",
+    join(stage, archive.filename),
+    "--dry-run",
+    "--ignore-scripts",
+    "--access=restricted",
+    "--registry=http://127.0.0.1:9",
+    "--silent",
+  );
+}
 try {
   const [pack] = JSON.parse(
     npm(".", "pack", "--json", "--foreground-scripts=false", "--pack-destination", stage),
   );
-  assert.equal(pack.name, pkg.name);
-  assert.equal(pack.version, pkg.version);
+  checkPublish(pack, pkg);
   const tarball = join(stage, pack.filename);
-  npm(
-    consumer,
-    "publish",
-    tarball,
-    "--dry-run",
-    "--ignore-scripts",
-    "--registry=http://127.0.0.1:9",
-    "--silent",
-  );
 
   // No aliases, symlinks, workspace dependencies or source tree in the consumer.
   await writeFile(join(consumer, "package.json"), JSON.stringify({ private: true, type: "module" }));
@@ -71,7 +81,7 @@ try {
     [
       "--input-type=module",
       "-e",
-      'import { createMockCove } from "@cove/sdk/mock"; await createMockCove().ready;',
+      'import { createMockCove } from "@tokenfunplus/cove-sdk/mock"; await createMockCove().ready;',
     ],
     { cwd: consumer },
   );
@@ -91,13 +101,11 @@ try {
     outfile: join(app, "app.js"),
   });
   const modules = Object.keys(metafile.inputs).filter(path => path.startsWith("node_modules/"));
-  assert.deepEqual(modules, ["node_modules/@cove/sdk/dist/index.js"]);
+  assert.deepEqual(modules, ["node_modules/@tokenfunplus/cove-sdk/dist/index.js"]);
   assert.doesNotMatch(await readFile(join(app, "app.js"), "utf8"), /postMessage|sdk-ready/);
-  const creator = "../create-cove-app";
   execFileSync(process.execPath, [creator + "/prepare.mjs", tarball], { stdio: "inherit" });
   const [cli] = JSON.parse(npm(creator, "pack", "--ignore-scripts", "--json", "--pack-destination", stage));
-  assert.equal(cli.name, "create-cove-app");
-  assert.equal(cli.version, pkg.version);
+  checkPublish(cli, starter);
   assert.ok(cli.files.some(file => file.path === "dist/" + pack.filename));
   const assets = ["manifest.json", "cove-sdk.d.ts", "cove-sdk.js"];
   const files = [pack.filename, cli.filename, ...assets];
@@ -110,7 +118,7 @@ try {
   await writeFile(join(stage, "SHA256SUMS"), sums.join("\n") + "\n");
   await rm("dist/release", { recursive: true, force: true });
   await rename(stage, "dist/release");
-  console.log("Verified isolated npm install, type checks, bundle and publish dry run for", tag);
+  console.log("Verified isolated install, types, bundle and both restricted publish dry runs for", tag);
   console.log(sums.join("\n"));
 } finally {
   await rm(stage, { recursive: true, force: true });

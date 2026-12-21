@@ -29,6 +29,7 @@ jobs:
           SDK_RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       - run: node --test create-cove-app/test.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/js-v')
         with:
           name: javascript-sdk
           path: js/dist/release/
@@ -55,4 +56,4 @@ jobs:
           test "js-v$(jq -r .version manifest.json)" = "$GITHUB_REF_NAME"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --draft --title "JavaScript SDK $GITHUB_REF_NAME" \
-            --generate-notes SHA256SUMS manifest.json cove-sdk.js cove-sdk.d.ts cove-sdk-*.tgz create-cove-app-*.tgz
+            --generate-notes SHA256SUMS manifest.json cove-sdk.js cove-sdk.d.ts tokenfunplus-cove-sdk-*.tgz tokenfunplus-create-cove-app-*.tgz

@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { cove, getCove } from "@cove/sdk";
-import { createMockCove } from "@cove/sdk/mock";
+import { cove, getCove } from "@tokenfunplus/cove-sdk";
+import { createMockCove } from "@tokenfunplus/cove-sdk/mock";
 
 test("ESM import is inert until a host is available and never installs a replacement", async t => {
   assert.throws(getCove, /Load .*cove-sdk.js/);

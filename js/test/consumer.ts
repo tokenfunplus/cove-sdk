@@ -1,5 +1,5 @@
-import { cove as sdk, getCove, type CoveSDK as Api, type CoveMethod } from "@cove/sdk";
-import { createMockCove } from "@cove/sdk/mock";
+import { cove as sdk, getCove, type CoveSDK as Api, type CoveMethod } from "@tokenfunplus/cove-sdk";
+import { createMockCove } from "@tokenfunplus/cove-sdk/mock";
 
 const method: CoveMethod = "local.rerank";
 const globalApi: Api = cove;

@@ -4,8 +4,8 @@
     "rootDir": "../..",
     "noEmit": true,
     "paths": {
-      "@cove/sdk": ["../dist/index.d.ts"],
-      "@cove/sdk/mock": ["../dist/mock.d.ts"]
+      "@tokenfunplus/cove-sdk": ["../dist/index.d.ts"],
+      "@tokenfunplus/cove-sdk/mock": ["../dist/mock.d.ts"]
     },
     "module": "ESNext",
     "moduleResolution": "Bundler"

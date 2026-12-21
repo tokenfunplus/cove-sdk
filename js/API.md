@@ -6,7 +6,7 @@ The SDK exposes 60 methods in 13 groups. See the [quick start](README.md) for a 
 
 ## Connection
 
-Import `cove` or `getCove` from `@cove/sdk`. Both use the host connection in the current document. Importing the module is safe before initialization. Accessing the SDK without a host throws. Load /cove-sdk.js first.
+Import `cove` or `getCove` from `@tokenfunplus/cove-sdk`. Both use the host connection in the current document. Importing the module is safe before initialization. Accessing the SDK without a host throws. Load /cove-sdk.js first.
 
 Await `cove.ready`, check `cove.supports("group.method")`, then call from the appropriate user interaction. Recheck on context changes. The version field identifies the host release. sdkVersion identifies its API.
 
@@ -318,7 +318,7 @@ speech: {
 
 ## Data types
 
-Import these types with `import type` from `@cove/sdk`.
+Import these types with `import type` from `@tokenfunplus/cove-sdk`.
 
 ```ts
 /** Host-provided API. Feature availability does not imply permission. */

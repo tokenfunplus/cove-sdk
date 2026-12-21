@@ -20,9 +20,9 @@ async function bundle(entry) {
   });
   if (
     entry === "host" &&
-    Object.keys(result.metafile.inputs).some(path => path.endsWith("/@cove/sdk/dist/mock.js"))
+    Object.keys(result.metafile.inputs).some(path => path.endsWith("/@tokenfunplus/cove-sdk/dist/mock.js"))
   )
-    throw new Error("Keep @cove/sdk/mock in src/demo.ts.");
+    throw new Error("Keep @tokenfunplus/cove-sdk/mock in src/demo.ts.");
   return result.outputFiles[0].contents;
 }
 

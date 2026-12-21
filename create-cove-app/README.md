@@ -1,4 +1,4 @@
-# create-cove-app
+# @tokenfunplus/create-cove-app
 
 Start a TypeScript Mini App from a working example. Use Node.js 22 or newer
 and npm. A browser is sufficient for the mock preview. The Cove CLI is
@@ -9,7 +9,7 @@ required for the sandbox and for validating and packing an installable archive.
 Run this in the directory containing the verified CLI release tarball.
 
 ```sh
-npx --yes --package=./create-cove-app-0.1.0.tgz create-cove-app my-app
+npx --yes --package=./tokenfunplus-create-cove-app-0.1.0.tgz create-cove-app my-app
 cd my-app
 npm run dev
 ```
@@ -21,8 +21,12 @@ to see your changes. Set `PORT` to choose a specific port.
 To start from the Brief example instead, run this from the tarball directory.
 
 ```sh
-npx --yes --package=./create-cove-app-0.1.0.tgz create-cove-app notes --template brief --publisher my-team
+npx --yes --package=./tokenfunplus-create-cove-app-0.1.0.tgz create-cove-app notes --template brief --publisher my-team
 ```
+
+Once the scoped package is published and your npm account has access, you
+can also run `npm create @tokenfunplus/cove-app@0.1.0 my-app`. Keep the
+scope in this command. The unscoped package belongs to a different publisher.
 
 | Option | Behavior |
 | --- | --- |
@@ -68,5 +72,5 @@ select a managed on-device model in Cove.
 - Commit the SDK tarball under `vendor/` with `package.json` and
   `package-lock.json`. npm installs the bundled SDK locally. TypeScript and
   esbuild come from your npm registry or cache.
-- Use `node_modules/@cove/sdk/API.md` for the API reference. The sandbox
+- Use `node_modules/@tokenfunplus/cove-sdk/API.md` for the API reference. The sandbox
   supplies the host connection, permissions and model selection.
