@@ -74,7 +74,7 @@ test("host script is self-contained, versioned for Cove and exposes the full moc
   assert.equal(sdk.version, "test-host");
   assert.equal(source.match(/sdkVersion: "([^"]+)"/)?.[1], "1.23.0");
   assert.equal(sdk.sdkVersion, "1.23.0");
-  assert.equal(methods(sdk).length, 60);
+  assert.equal(methods(sdk).length, 65);
   assert.deepEqual(methods(sdk), methods(createMockCove()));
   assert.ok(Object.isFrozen(sdk) && Object.isFrozen(sdk.sql));
 });
@@ -208,6 +208,63 @@ test("host errors expose only fixed categories and action results use their invo
     id: "turn",
     value: { text: "hello" },
   });
+});
+
+test("a phone camera requires a document-bound grant and a matching reply", async () => {
+  const h = host({ phone: true });
+  const value = { phone: true, connected: true, camera: true, methods: ["camera.capture"] };
+  await h.send({ type: "host-context", value });
+  assert.equal(h.sdk.supports("camera.capture"), false);
+  await h.send({ type: "host-context", documentId: h.documentId, value });
+  await h.send({ type: "host-context", value: { cameraLooks: true } });
+  await assert.rejects(h.sdk.camera.capture({ count: 3 }), /one photo/);
+  await h.send({ type: "host-context", documentId: h.documentId, value: { cameraLooks: true } });
+  const options = { count: 3, look: { zoom: 2 }, highResolution: true, timerSeconds: 3 };
+  const capture = h.sdk.camera.capture(options);
+  const request = h.messages.at(-1);
+  assert.equal(request.documentId, h.documentId);
+  assert.deepEqual(request.params, options);
+  assert.equal([...h.timers][0].ms, 120000);
+  const reply = { type: "response", id: request.id, value: null };
+  await h.send(reply);
+  await h.send({ ...reply, documentId: "old" });
+  assert.equal(h.timers.size, 1);
+  await h.send({ ...reply, documentId: h.documentId });
+  assert.equal(await capture, null);
+  assert.equal(h.timers.size, 0);
+});
+
+test("phone storage has a separate timeout and never resumes an interrupted upload", async () => {
+  const h = host({ phone: true });
+  const update = value => h.send({ type: "host-context", documentId: h.documentId, value });
+  await update({
+    phone: true,
+    connected: true,
+    phoneCanEdit: true,
+    methods: ["media.put", "media.remove", "media.export"],
+  });
+  assert.equal(h.sdk.supports("media.remove"), false);
+  const upload = h.sdk.media.put({ dataUrl: "data:image/png;base64," + "A".repeat(224 * 1024 + 4) });
+  const head = h.messages.at(-1);
+  assert.equal(head.params.media.chunk.length, 224 * 1024);
+  assert.equal(head.params.media.final, false);
+  assert.equal([...h.timers][0].ms, 50000);
+  await update({ connected: false });
+  await update({ connected: true });
+  await h.send({ type: "response", id: head.id, value: { id: "partial" } });
+  await assert.rejects(upload, /interrupted/);
+  assert.equal(h.messages.at(-1), head);
+  await update({ phoneCanEdit: false });
+  await assert.rejects(h.sdk.media.put({ dataUrl: "data:image/png;base64,AAAA" }), /compatible/);
+  const download = h.sdk.media.export({ name: "one.png", dataUrl: "data:image/png;base64,AAAA" });
+  assert.equal([...h.timers][0].ms, 120000);
+  await h.send({
+    type: "response",
+    id: h.messages.at(-1).id,
+    documentId: h.documentId,
+    value: { downloaded: false },
+  });
+  assert.equal((await download).downloaded, false);
 });
 
 test("host action dispatch selects only explicitly registered functions", async () => {

@@ -3,10 +3,12 @@ import type { Rpc } from "../host/requests.js";
 import type { Context } from "../state.js";
 import { createBrowser } from "./browser.js";
 import { createMedia } from "./media.js";
+import { createPhotoLibrary } from "./photos.js";
 
 export function createModules(rpc: Rpc, context: Context, phone: boolean) {
   return {
     ...createMedia(rpc, phone),
+    media: createPhotoLibrary(rpc, context, phone),
     browser: createBrowser(rpc),
     ui: Object.freeze<CoveSDK["ui"]>({
       getContext: context.getContext,

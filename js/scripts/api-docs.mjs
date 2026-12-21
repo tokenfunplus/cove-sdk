@@ -22,7 +22,9 @@ const comments = {
   local:
     "SDK 1.23. Declare each method by its exact name. Check that a local model is available and handle user cancellation before passing a result to another operation.",
   camera:
-    "Declare **camera.capture** and call from an explicit user action in an installed page or panel. Keep captured media inside the reviewed workflow.",
+    "Declare **camera.capture** and call from an explicit user action. Paired phones require separate camera approval and review. Check cameraLooks before requesting a look or a phone burst. Capture never saves automatically.",
+  media:
+    "Photos belong to the installed copy. Keep opaque IDs in SQLite and handle missing references after a restore. A paired phone needs editing approval to save and cannot remove photos. Export requires **files.save** and a separate user review.",
   health:
     "Use only in a supported foreground view with a reviewed transfer. Handle cancellation and missing fields.",
   images:

@@ -3,7 +3,7 @@ import type { CoveContext, CoveSDK } from "./contract.js";
 export type HostContext = CoveContext & { methods?: readonly string[] };
 type Listener = (value: CoveContext) => void;
 
-export function createContext(phone: boolean) {
+export function createContext(phone: boolean | "mock") {
   let current: HostContext = Object.freeze({ surface: "page", width: 0, height: 0 });
   const listeners = new Set<Listener>();
 
@@ -37,8 +37,19 @@ export function createContext(phone: boolean) {
 
   function supports(method: string) {
     if (typeof method !== "string" || !current.methods?.includes(method)) return false;
+    const paired = phone === "mock" ? current.phone === true : phone;
+    if (paired && method === "media.remove") return false;
+    if (paired && method === "media.put" && current.phoneCanEdit === false) return false;
+    if (paired && method === "camera.capture") {
+      return (
+        current.surface === "page" &&
+        current.phone === true &&
+        current.connected === true &&
+        current.camera === true
+      );
+    }
     if (method === "camera.capture" || method.startsWith("local.")) {
-      return !phone && !current.phone && current.surface !== "inline";
+      return !paired && !current.phone && current.surface !== "inline";
     }
     return true;
   }

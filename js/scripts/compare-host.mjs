@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 // modifying the host checkout or depending on the branch checked out there.
 const root = fileURLToPath(new URL("../", import.meta.url));
 const host = resolve(process.argv[2] ?? "../../cove");
-const ref = process.argv[3] ?? "4c9151e04603d34efb1690080de3018684cd6bc6";
+const ref = process.argv[3] ?? "fa68a03c181aba178c570b1e683c644197999034";
 const temp = await mkdtemp(join(tmpdir(), "cove-sdk-test-"));
 const runtime = "services/local-service/internal/appruntime";
 try {
@@ -17,9 +17,11 @@ try {
     .toString()
     .trim();
   console.log("Testing against Cove", revision);
+  const exportParser = "apps/web/src/lib/browser-app-export.ts";
   for (const path of [
     "scripts/browser-sdk.test.mjs",
     "apps/web/src/lib/browser-app-contract.ts",
+    ...(git("ls-tree", "--name-only", revision, "--", exportParser).length ? [exportParser] : []),
     "apps/web/package.json",
     runtime + "/assets/container.js",
     runtime + "/testdata/excerpt/shelf.js",

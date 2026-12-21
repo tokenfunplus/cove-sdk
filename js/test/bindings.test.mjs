@@ -71,6 +71,39 @@ test("surface changes notify listeners and limit mock methods", async () => {
   assert.equal(mock.supports("local.table"), true);
 });
 
+test("paired mock keeps camera, editing and export permissions separate", async () => {
+  const calls = [];
+  const mock = createMockCove({
+    context: { phone: true, connected: true, camera: true, phoneCanEdit: false },
+    handlers: {
+      "camera.capture": options => {
+        calls.push(options);
+        return null;
+      },
+      "media.get": () => null,
+      "media.put": () => ({ id: "copy", bytes: 1, used: 1, limit: 10, count: 1 }),
+      "media.export": () => ({ downloaded: true }),
+      "media.remove": () => ({ removed: true }),
+    },
+  });
+  assert.equal(await mock.camera.capture(), null);
+  assert.equal(mock.supports("media.put"), false);
+  assert.equal(await mock.media.get({ id: "missing" }), null);
+  const burst = { count: 3, timerSeconds: 10, look: { grain: 40 }, highResolution: true };
+  await assert.rejects(mock.camera.capture(burst), /one photo/);
+  mock.mock.setContext({ cameraLooks: true, phoneCanEdit: true });
+  await assert.rejects(mock.camera.capture({ count: 2 }), /one or three/);
+  await assert.rejects(mock.camera.capture({ mirror: true }), /one or three/);
+  await mock.camera.capture(burst);
+  assert.deepEqual(calls, [undefined, burst]);
+  assert.equal(mock.supports("media.put"), true);
+  assert.equal(mock.supports("media.remove"), false);
+  mock.mock.setContext({ camera: false, phoneCanEdit: false });
+  assert.equal(mock.supports("camera.capture"), false);
+  assert.equal(mock.supports("media.put"), false);
+  assert.equal(mock.supports("media.export"), true);
+});
+
 test("mock actions are scoped to a single instance", async () => {
   const one = createMockCove();
   one.actions.register("show", async input => ({ text: input.message }));

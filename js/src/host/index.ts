@@ -52,7 +52,9 @@ async function receive(event: MessageEvent<Incoming & { namespace: string }>) {
     case "host-context": {
       if (!data.value || typeof data.value !== "object") return;
       const scoped =
-        data.documentId !== undefined || documentFields.some(key => Object.hasOwn(data.value, key));
+        data.documentId !== undefined ||
+        (port && (data.value.camera === true || data.value.cameraLooks === true)) ||
+        documentFields.some(key => Object.hasOwn(data.value, key));
       if (scoped && data.documentId !== documentId) return;
       contextReceived = true;
       finishReady();

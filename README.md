@@ -8,7 +8,7 @@ drafts. The host owns permissions, model selection and storage.
 | --- | --- |
 | [create-cove-app](create-cove-app/README.md) | Create a project, run a browser mock and pack a Mini App |
 | [JavaScript quick start](js/README.md) | An ESM package with TypeScript declarations and a standalone mock |
-| [API reference](js/API.md) | Signatures, grants and return types for 60 methods in 13 groups |
+| [API reference](js/API.md) | Signatures, grants and return types for 65 methods in 14 groups |
 | [Brief](examples/js/brief) | A working Mini App that summarizes notes locally and adds reviewed text to Chat |
 | [Translator](examples/js/translator) | A minimal local AI example with language selection, cancellation and an offline sample |
 | [Release guide](RELEASING.md) | Versioning, verification and the Cove integration procedure |

@@ -29,6 +29,11 @@ export interface MockCove extends CoveSDK {
 // Phone grants may expose a subset of these methods. Supplying a handler
 // simulates a grant, but cannot add desktop-only features to a phone view.
 const phoneMethods = new Set<RpcName>([
+  "camera.capture",
+  "media.usage",
+  "media.get",
+  "media.put",
+  "media.export",
   "sql.query",
   "sql.execute",
   "sql.transaction",
@@ -53,7 +58,7 @@ const phoneMethods = new Set<RpcName>([
 export function createMockCove(options: MockOptions = {}): MockCove {
   const handlers = { ...options.handlers };
   const actions = createActions(() => {});
-  const context = createContext(false);
+  const context = createContext("mock");
   const groups: Record<string, Record<string, unknown>> = {
     ui: { getContext: context.getContext, onContextChange: context.onContextChange },
   };
@@ -67,6 +72,8 @@ export function createMockCove(options: MockOptions = {}): MockCove {
     for (const name of names) {
       if (typeof handlers[name] !== "function") continue;
       if (phone && !phoneMethods.has(name)) continue;
+      if (phone && name === "media.put" && (patch.phoneCanEdit ?? context.getContext().phoneCanEdit) !== true)
+        continue;
       const inline = name === "ui.setInlineHeight" || name === "ui.openPanelWithDraft";
       if (name === "ui.openPanel" || inline === (surface === "inline")) methods.push(name);
     }

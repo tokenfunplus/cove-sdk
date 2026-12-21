@@ -1,4 +1,10 @@
-import { cove as sdk, getCove, type CoveSDK as Api, type CoveMethod } from "@tokenfunplus/cove-sdk";
+import {
+  cove as sdk,
+  getCove,
+  type CoveSDK as Api,
+  type CoveMethod,
+  type CoveCameraLook,
+} from "@tokenfunplus/cove-sdk";
 import { createMockCove } from "@tokenfunplus/cove-sdk/mock";
 
 const method: CoveMethod = "local.rerank";
@@ -17,6 +23,18 @@ const mock: Api = createMockCove({
 });
 await mock.sql.query("SELECT ?", [true]);
 sdk.supports("future.feature");
+const look: CoveCameraLook = { saturation: 110, zoom: 2, exposure: 1 };
+const capture = await sdk.camera.capture({ count: 3, look, timerSeconds: 3, highResolution: true });
+const zoom: number | undefined = capture?.look?.zoom;
+if (current.ui.getContext().phoneCanEdit && current.supports("media.put") && capture?.photos[0]) {
+  const { id } = await current.media.put(capture.photos[0]);
+  const photo = await current.media.get({ id });
+  if (photo) await current.media.export({ name: "album.zip", files: [{ name: "one.jpg", ...photo }] });
+}
+// @ts-expect-error Only the advertised camera timers are valid.
+await sdk.camera.capture({ timerSeconds: 2 });
+// @ts-expect-error An export has either one file or an album.
+await sdk.media.export({ name: "album.zip", files: [], dataUrl: "data:" });
 
 // @ts-expect-error Only declared method names are in the typed registry.
 const wrong: CoveMethod = "local.unknown";
