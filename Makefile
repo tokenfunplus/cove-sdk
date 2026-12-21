@@ -1,4 +1,4 @@
-.PHONY: check install build test test-host release test-preview
+.PHONY: check install build test test-host release test-preview test-starter
 
 check:
 	cd js && pnpm check
@@ -20,3 +20,6 @@ release: check
 
 test-preview: release
 	cd js && pnpm test:preview
+
+test-starter: release
+	node --test create-cove-app/test.mjs

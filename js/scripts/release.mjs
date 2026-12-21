@@ -93,8 +93,15 @@ try {
   const modules = Object.keys(metafile.inputs).filter(path => path.startsWith("node_modules/"));
   assert.deepEqual(modules, ["node_modules/@cove/sdk/dist/index.js"]);
   assert.doesNotMatch(await readFile(join(app, "app.js"), "utf8"), /postMessage|sdk-ready/);
-  const files = [pack.filename, "manifest.json", "cove-sdk.d.ts", "cove-sdk.js"];
-  for (const name of files.slice(1)) {
+  const creator = "../create-cove-app";
+  execFileSync(process.execPath, [creator + "/prepare.mjs", tarball], { stdio: "inherit" });
+  const [cli] = JSON.parse(npm(creator, "pack", "--ignore-scripts", "--json", "--pack-destination", stage));
+  assert.equal(cli.name, "create-cove-app");
+  assert.equal(cli.version, pkg.version);
+  assert.ok(cli.files.some(file => file.path === "dist/" + pack.filename));
+  const assets = ["manifest.json", "cove-sdk.d.ts", "cove-sdk.js"];
+  const files = [pack.filename, cli.filename, ...assets];
+  for (const name of assets) {
     const target = join(stage, name);
     await copyFile("dist/host/" + name, target);
     if (name !== "manifest.json") assert.equal(await sha256(target), host.sha256[name]);

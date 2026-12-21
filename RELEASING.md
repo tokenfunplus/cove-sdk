@@ -2,7 +2,7 @@
 
 ## Version policy
 
-`js/package.json` owns the package version and the corresponding tag is
+`js/package.json` and `create-cove-app/package.json` share a version. The corresponding tag is
 `js-v<version>`. Use a patch for compatible fixes and a minor for new
 features. During 0.x flag breaking changes in a new minor with migration
 notes. After 1.0 use a major for breaking changes. Never replace published
@@ -30,11 +30,17 @@ checkout or revision, build first and run
 `node js/scripts/compare-host.mjs /path/to/cove COMMIT` from the SDK root.
 The default test uses a pinned commit in the sibling Cove checkout.
 
-The output in `js/dist/release` contains the npm tarball, host runtime,
+The output in `js/dist/release` contains the SDK and starter tarballs, host runtime,
 global declarations, host manifest and SHA256SUMS. The release command
 performs an offline publish dry run, installs the tarball outside the repo,
 type-checks both entry points and bundles Brief in `js/dist/consumer/brief`.
 It does not create a tag or upload files.
+
+The starter contains the exact tested SDK tarball and both examples.
+Run `node --test create-cove-app/test.mjs` to install it in a clean directory,
+generate both projects and verify preview and production builds. The generated
+projects use npm to install their build tools. Set `COVEAPP_BIN` to also
+pack and validate both Apps. CI runs the starter suite before uploading assets.
 
 ## Verify in Cove
 
@@ -79,11 +85,12 @@ artifacts out of the Mini App.
    using `gh workflow run check.yml --ref js-v0.1.0`. Branches and ordinary
    pushes only run build checks. Compare the draft checksums with the reviewed
    build before a maintainer publishes it.
-3. The tarball is installable directly. Registry publication is optional and
+3. Both tarballs are installable directly. Registry publication is optional and
    manual. Confirm ownership of the `@cove` scope, the intended registry,
    access and distribution approval first. From the verified asset directory
    use `npm publish ./cove-sdk-0.1.0.tgz --access restricted` for restricted
-   distribution. No registry credentials are needed in CI.
+   distribution. The starter contains the SDK, so its distribution must have
+   the same authorization. No registry credentials are needed in CI.
 4. To roll back, restore the prior Cove pin and both corresponding files.
    Reinstall the previous verified tarball. Correct published problems in a
    new version.

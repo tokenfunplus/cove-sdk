@@ -6,11 +6,31 @@ drafts. The host owns permissions, model selection and storage.
 
 | Start here | What you get |
 | --- | --- |
+| [create-cove-app](create-cove-app/README.md) | Create a project, run a browser mock and pack a Mini App |
 | [JavaScript quick start](js/README.md) | An ESM package with TypeScript declarations and a standalone mock |
 | [API reference](js/API.md) | Signatures, grants and return types for 60 methods in 13 groups |
 | [Brief](examples/js/brief) | A working Mini App that summarizes notes locally and adds reviewed text to Chat |
 | [Translator](examples/js/translator) | A minimal local AI example with language selection, cancellation and an offline sample |
 | [Release guide](RELEASING.md) | Versioning, verification and the Cove integration procedure |
+
+## Create a Mini App
+
+From the SDK checkout, use Node.js 24.22.1, pnpm 10.11.0 and Make.
+The CLI uses a bundled SDK tarball and installs TypeScript and esbuild with npm.
+
+```sh
+make install
+make release
+node create-cove-app/cli.mjs ../my-app --publisher my-team
+cd ../my-app
+npm run dev
+```
+
+Choose **Try a sample** in the browser mock. Use `--template brief` when
+creating the project to start with summarization and Chat drafts instead.
+Inside either project, `npm run preview` opens the Cove sandbox and
+`npm run pack` produces a validated archive. See the
+[CLI guide](create-cove-app/README.md) to use the tarball without a checkout.
 
 ## Try Brief
 
@@ -63,10 +83,12 @@ model if local generation is unavailable.
   and formatting. Refresh the reference with `(cd js && pnpm docs:api)`.
 - `make test-host` runs Cove's SDK tests at a pinned commit from a sibling
   `../cove` checkout. It reads Git objects without changing that checkout.
-- `make release` checks the SDK and builds a versioned npm tarball and host
+- `make release` checks the SDK and builds versioned SDK and CLI tarballs and host
   assets locally. It installs the tarball in a clean consumer outside the repo.
 - `make test-preview` runs the resulting App using the CLI and a temporary
   headless browser profile. Set the paths in the [release guide](RELEASING.md).
+- `make test-starter` installs the packaged CLI and exercises both templates.
+  Set `COVEAPP_BIN` to include archive validation for both projects.
 
 The package version tracks the developer bindings. `cove.sdkVersion` reports
 the host API and `cove.version` reports the Cove release. Cove 0.1.0-beta.27

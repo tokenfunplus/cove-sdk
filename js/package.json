@@ -47,7 +47,7 @@
     "test:host": "pnpm build && node scripts/compare-host.mjs",
     "example": "pnpm build",
     "prepack": "node scripts/build.mjs --package-only",
-    "format:check": "prettier --check src scripts test ../examples/js"
+    "format:check": "prettier --check src scripts test ../examples/js '../create-cove-app/*.mjs' ../create-cove-app/package.json"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
