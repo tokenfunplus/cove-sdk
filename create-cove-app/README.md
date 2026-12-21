@@ -6,10 +6,10 @@ required for the sandbox and for validating and packing an installable archive.
 
 ## Create a project
 
-Run this in the directory containing the verified CLI release tarball.
+Use the `@tokenfunplus` scope to run the Cove project generator.
 
 ```sh
-npx --yes --package=./tokenfunplus-create-cove-app-0.1.0.tgz create-cove-app my-app
+npm create @tokenfunplus/cove-app@latest my-app
 cd my-app
 npm run dev
 ```
@@ -18,15 +18,17 @@ Open the printed loopback URL. In the default Translator example, choose
 **Try a sample**, a language and **Translate**. Edit `src/app.ts` and refresh
 to see your changes. Set `PORT` to choose a specific port.
 
-To start from the Brief example instead, run this from the tarball directory.
+To start from the Brief example, pass the template and publisher after `--`.
 
 ```sh
-npx --yes --package=./tokenfunplus-create-cove-app-0.1.0.tgz create-cove-app notes --template brief --publisher my-team
+npm create @tokenfunplus/cove-app@latest notes -- --template brief --publisher my-team
 ```
 
-Once the scoped package is published and your npm account has access, you
-can also run `npm create @tokenfunplus/cove-app@0.1.0 my-app`. Keep the
-scope in this command. The unscoped package belongs to a different publisher.
+You can also run the verified CLI release tarball directly from its directory.
+
+```sh
+npx --yes --package=./tokenfunplus-create-cove-app-0.1.0.tgz create-cove-app my-app
+```
 
 | Option | Behavior |
 | --- | --- |

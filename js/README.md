@@ -5,16 +5,21 @@ package has no runtime dependencies. It includes a separate mock for tests.
 
 ## Quick start
 
-Obtain a verified `tokenfunplus-cove-sdk-*.tgz` from a release or build it with
-`make release` at the root of the SDK checkout. A registry account is
-unnecessary for a tarball installation.
+Install the public package in your project with npm.
+
+```sh
+npm install @tokenfunplus/cove-sdk
+```
+
+For an offline install, use a verified `tokenfunplus-cove-sdk-*.tgz` from a
+release or build it with `make release` at the root of the SDK checkout.
 
 To reproduce the Brief example, run the following in a new, empty directory.
 Set `SDK` to the absolute path of the SDK checkout.
 
 ```sh
 npm init -y
-npm install "$SDK"/js/dist/release/tokenfunplus-cove-sdk-*.tgz
+npm install @tokenfunplus/cove-sdk@0.1.0
 npm install --save-dev esbuild@0.28.2
 mkdir app
 cp "$SDK"/examples/js/brief/{host.ts,app.ts} .

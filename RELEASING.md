@@ -32,7 +32,7 @@ The default test uses a pinned commit in the sibling Cove checkout.
 
 The output in `js/dist/release` contains the SDK and starter tarballs, host runtime,
 global declarations, host manifest and SHA256SUMS. The release command
-performs an offline restricted publish dry run for each package, installs
+performs an offline public publish dry run for each package, installs
 the SDK tarball outside the repo,
 type-checks both entry points and bundles Brief in `js/dist/consumer/brief`.
 It does not create a tag or upload files.
@@ -89,10 +89,10 @@ artifacts out of the Mini App.
    build before a maintainer publishes it.
 3. Both tarballs are installable directly. Registry publication is optional and
    manual. Confirm write access to the `@tokenfunplus` scope, the intended
-   registry and approval for restricted distribution of both packages first.
+   registry and approval for public distribution of both packages first.
    The starter contains the SDK. From the verified asset directory, publish
    `tokenfunplus-cove-sdk-0.1.0.tgz` and then
-   `tokenfunplus-create-cove-app-0.1.0.tgz` with `--access restricted`.
+   `tokenfunplus-create-cove-app-0.1.0.tgz` with `--access public`.
    Local dry runs do not check registry permissions. CI needs no credentials.
 4. To roll back, restore the prior Cove pin and both corresponding files.
    Reinstall the previous verified tarball. Correct published problems in a

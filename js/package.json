@@ -2,7 +2,7 @@
   "name": "@tokenfunplus/cove-sdk",
   "version": "0.1.0",
   "publishConfig": {
-    "access": "restricted"
+    "access": "public"
   },
   "description": "TypeScript bindings and local test tools for Cove Mini Apps",
   "license": "MIT",

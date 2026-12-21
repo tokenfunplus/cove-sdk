@@ -14,7 +14,7 @@ const starter = JSON.parse(await readFile(creator + "/package.json", "utf8"));
 assert.equal(pkg.name, "@tokenfunplus/cove-sdk");
 assert.equal(starter.name, "@tokenfunplus/create-cove-app");
 assert.equal(starter.version, pkg.version);
-for (const manifest of [pkg, starter]) assert.equal(manifest.publishConfig?.access, "restricted");
+for (const manifest of [pkg, starter]) assert.equal(manifest.publishConfig?.access, "public");
 const tag = "js-v" + pkg.version;
 if (process.env.SDK_RELEASE_TAG && process.env.SDK_RELEASE_TAG !== tag) {
   throw new Error("Expected the release tag " + tag);
@@ -45,7 +45,7 @@ function checkPublish(archive, manifest) {
     join(stage, archive.filename),
     "--dry-run",
     "--ignore-scripts",
-    "--access=restricted",
+    "--access=public",
     "--registry=http://127.0.0.1:9",
     "--silent",
   );
@@ -118,7 +118,7 @@ try {
   await writeFile(join(stage, "SHA256SUMS"), sums.join("\n") + "\n");
   await rm("dist/release", { recursive: true, force: true });
   await rename(stage, "dist/release");
-  console.log("Verified isolated install, types, bundle and both restricted publish dry runs for", tag);
+  console.log("Verified isolated install, types, bundle and both public publish dry runs for", tag);
   console.log(sums.join("\n"));
 } finally {
   await rm(stage, { recursive: true, force: true });
