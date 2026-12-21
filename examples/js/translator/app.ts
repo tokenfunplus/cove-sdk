@@ -15,12 +15,13 @@ export function showError(error: unknown) {
 export async function start(cove: CoveSDK, hint = "Choose a language, then translate on this device.") {
   await cove.ready;
   let busy = false;
+  let message = hint;
   function refresh() {
     const available = cove.supports("ai.generateLocal");
     translate.disabled = busy || !available || !source.value.trim();
     stop.hidden = !busy || !cove.supports("ai.cancel");
     source.readOnly = language.disabled = sample.disabled = busy;
-    if (!busy) status.textContent = available ? hint : "Local generation is unavailable in this view.";
+    status.textContent = available || busy ? message : "Local generation is unavailable in this view.";
   }
 
   cove.ui.onContextChange(refresh);
@@ -30,6 +31,7 @@ export async function start(cove: CoveSDK, hint = "Choose a language, then trans
   };
   source.oninput = language.onchange = () => {
     result.value = "";
+    message = hint;
     refresh();
   };
   stop.onclick = async () => {
@@ -38,15 +40,18 @@ export async function start(cove: CoveSDK, hint = "Choose a language, then trans
       await cove.ai.cancel();
     } catch (error) {
       stop.disabled = false;
-      showError(error);
+      if (busy) {
+        message = error instanceof Error ? error.message : "Could not stop translation.";
+        refresh();
+      }
     }
   };
   translate.onclick = async () => {
     busy = true;
-    refresh();
     stop.disabled = false;
     result.value = "";
-    status.textContent = "Translating…";
+    message = "Translating…";
+    refresh();
     try {
       const prompt =
         "Translate the following text into " +
@@ -54,13 +59,12 @@ export async function start(cove: CoveSDK, hint = "Choose a language, then trans
         ". Return only the translation.\n\n" +
         source.value.trim();
       result.value = await cove.ai.generateLocal(prompt);
-      busy = false;
-      refresh();
-      status.textContent = "Review the translation before using it.";
+      message = "Review the translation before using it.";
     } catch (error) {
+      message = error instanceof Error ? error.message : "Translation failed.";
+    } finally {
       busy = false;
       refresh();
-      showError(error);
     }
   };
 }
