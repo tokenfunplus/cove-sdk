@@ -9,6 +9,7 @@ drafts. The host owns permissions, model selection and storage.
 | [JavaScript quick start](js/README.md) | An ESM package with TypeScript declarations and a standalone mock |
 | [API reference](js/API.md) | Signatures, grants and return types for 60 methods in 13 groups |
 | [Brief](examples/js/brief) | A working Mini App that summarizes notes locally and adds reviewed text to Chat |
+| [Translator](examples/js/translator) | A minimal local AI example with language selection, cancellation and an offline sample |
 | [Release guide](RELEASING.md) | Versioning, verification and the Cove integration procedure |
 
 ## Try Brief
@@ -36,6 +37,25 @@ model endpoint as described in the [quick start](js/README.md). To install
 the App in Cove, run `coveapp pack js/dist/brief brief.coveapp` and open
 the archive in Cove. Grant text generation and Chat draft access, then choose
 a managed on-device model in App settings.
+
+## Try Translator
+
+After `make build`, open `js/dist/translator-demo/index.html`, click
+**Try a sample**, choose a language and select **Translate**. This offline
+demo uses a fixed phrasebook. The [App code](examples/js/translator/app.ts)
+waits for the SDK, checks method support and calls `ai.generateLocal`.
+The [manifest](examples/js/translator/manifest.json) requests only
+`ai.generate`. The [mock](examples/js/translator/demo.ts) stays out of the
+installable App.
+
+```sh
+coveapp validate js/dist/translator
+coveapp pack js/dist/translator translator.coveapp
+```
+
+Install the archive in Cove, grant text generation and select a managed
+on-device model for arbitrary input. The App never switches to an external
+model if local generation is unavailable.
 
 ## Develop the SDK
 

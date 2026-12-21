@@ -1,0 +1,142 @@
+:root {
+  color-scheme: light;
+  --paper: #f5f6fa;
+  --ink: #20223d;
+  --accent: #473fad;
+  --soft: #e9e8fd;
+  --muted: #595d76;
+  --line: #dcdfea;
+  --surface: #fff;
+}
+:root[data-cove-theme="dark"] {
+  color-scheme: dark;
+  --paper: #191925;
+  --ink: #f2f2fc;
+  --accent: #c1bcff;
+  --soft: #30304c;
+  --muted: #b7b7ce;
+  --line: #454560;
+  --surface: #242439;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 760px;
+  margin: auto;
+  padding: clamp(16px, 5vw, 42px);
+}
+header,
+.toolbar,
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+header {
+  margin-bottom: 30px;
+}
+.mark {
+  background: var(--accent);
+  color: var(--paper);
+  border-radius: 11px;
+  padding: 9px;
+  font:
+    bold 21px Georgia,
+    serif;
+}
+h1 {
+  font-size: 25px;
+  letter-spacing: -0.9px;
+  margin: 0;
+}
+#mode {
+  margin-left: auto;
+  border-radius: 18px;
+  padding: 5px 10px;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+label {
+  font-weight: 600;
+}
+button,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+textarea {
+  display: block;
+  resize: vertical;
+  width: 100%;
+  margin: 8px 0 18px;
+  padding: 16px;
+  font-size: 17px;
+}
+textarea::placeholder,
+#status {
+  color: var(--muted);
+}
+button,
+select {
+  padding: 9px 14px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+#sample {
+  margin-left: auto;
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  padding: 5px;
+}
+#translate {
+  margin-left: auto;
+  background: var(--accent);
+  color: var(--paper);
+  border-color: var(--accent);
+}
+#result {
+  background: var(--soft);
+  border-color: transparent;
+}
+#status {
+  margin: 12px 0 24px;
+  font-size: 13px;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+button:hover:enabled {
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 440px) {
+  #translate {
+    width: 100%;
+  }
+  select {
+    flex: 1;
+    min-width: 100px;
+  }
+}

@@ -19,8 +19,8 @@ test("Mini App uses the supplied SDK and never silently falls back to a mock", a
   assert.match(status.textContent, /Load .*cove-sdk/);
 });
 
-test("standalone demo summarizes a sample and uses the reviewed edit when adding to the draft", async () => {
-  assert.doesNotMatch(await read("demo/index.html"), /cove-sdk\.js/);
+async function loadDemo(name) {
+  assert.doesNotMatch(await read(name + "/index.html"), /cove-sdk\.js/);
   const elements = new Map();
   const document = {
     querySelector(key) {
@@ -35,9 +35,13 @@ test("standalone demo summarizes a sample and uses the reviewed edit when adding
       return elements.get(key);
     },
   };
-  vm.runInNewContext(await read("demo/app.js"), { document, Event });
+  vm.runInNewContext(await read(name + "/app.js"), { document, Event });
   await new Promise(resolve => setImmediate(resolve));
-  const node = document.querySelector;
+  return document.querySelector;
+}
+
+test("standalone demo summarizes a sample and uses the reviewed edit when adding to the draft", async () => {
+  const node = await loadDemo("demo");
   assert.equal(node("#generate").disabled, true);
   node("#sample").onclick();
   assert.equal(node("#generate").disabled, false);
@@ -46,4 +50,21 @@ test("standalone demo summarizes a sample and uses the reviewed edit when adding
   node("#result").value = "Edited summary";
   await node("#draft").onclick();
   assert.equal(node("pre").textContent.trim(), "Edited summary");
+});
+
+test("translator mock handles samples only and never ships with the hosted example", async () => {
+  const node = await loadDemo("translator-demo");
+  assert.equal(node("#translate").disabled, true);
+  node("#language").value = "French";
+  node("#sample").onclick();
+  await node("#translate").onclick();
+  assert.match(node("#result").value, /gare/);
+  node("#source").value = "Other text";
+  node("#source").oninput();
+  await node("#translate").onclick();
+  assert.match(node("#status").textContent, /only translates the sample/);
+  assert.equal(node("#result").value, "");
+  assert.equal(node("#translate").disabled, false);
+  assert.match(await read("translator/index.html"), /src="\/cove-sdk\.js"/);
+  assert.doesNotMatch(await read("translator/app.js"), /Mock preview|only translates the sample|sdk-ready/);
 });

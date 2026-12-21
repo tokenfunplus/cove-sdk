@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Translator</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="/cove-sdk.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="mark" aria-hidden="true">Aa</span>
+        <h1>Translator</h1>
+        <span id="mode">On device</span>
+      </header>
+      <div class="toolbar">
+        <label for="source">Original</label>
+        <button id="sample" type="button">Try a sample</button>
+      </div>
+      <textarea
+        id="source"
+        rows="5"
+        maxlength="8000"
+        placeholder="Type or paste text in any language…"
+      ></textarea>
+      <div class="controls">
+        <label for="language">Translate to</label>
+        <select id="language">
+          <option>Chinese</option>
+          <option>Spanish</option>
+          <option>French</option>
+        </select>
+        <button id="translate" type="button" disabled>Translate</button>
+        <button id="stop" type="button" hidden>Stop</button>
+      </div>
+      <p id="status" role="status">Connecting…</p>
+      <section>
+        <label for="result">Translation</label>
+        <textarea id="result" readonly rows="5" placeholder="Your translation will appear here."></textarea>
+      </section>
+    </main>
+  </body>
+</html>
