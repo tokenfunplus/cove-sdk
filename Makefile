@@ -1,0 +1,25 @@
+.PHONY: check install build test test-host release test-preview test-starter
+
+check:
+	cd js && pnpm check
+
+install:
+	cd js && pnpm install --frozen-lockfile
+
+build:
+	cd js && pnpm build
+
+test:
+	cd js && pnpm test
+
+test-host:
+	cd js && pnpm test:host
+
+release: check
+	cd js && pnpm release:prepare
+
+test-preview: release
+	cd js && pnpm test:preview
+
+test-starter: release
+	node --test create-cove-app/test.mjs

@@ -1,0 +1,59 @@
+name: JavaScript SDK
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.11.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+          cache-dependency-path: js/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: js
+      - run: make release
+        env:
+          SDK_RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      - run: node --test create-cove-app/test.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/js-v')
+        with:
+          name: javascript-sdk
+          path: js/dist/release/
+          if-no-files-found: error
+
+  draft:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/js-v')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: javascript-sdk
+          path: release
+      - name: Verify the assets and create a draft
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --strict --check SHA256SUMS
+          test "js-v$(jq -r .version manifest.json)" = "$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --title "JavaScript SDK $GITHUB_REF_NAME" \
+            --generate-notes SHA256SUMS manifest.json cove-sdk.js cove-sdk.d.ts tokenfunplus-cove-sdk-*.tgz tokenfunplus-create-cove-app-*.tgz

@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "noEmit": true,
+    "paths": {
+      "@tokenfunplus/cove-sdk": ["../dist/index.d.ts"],
+      "@tokenfunplus/cove-sdk/mock": ["../dist/mock.d.ts"]
+    },
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["*.ts", "../../examples/js/**/*.ts"],
+  "files": ["../dist/host/cove-sdk.d.ts"]
+}

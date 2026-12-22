@@ -1,0 +1,29 @@
+{
+  "name": "@tokenfunplus/create-cove-app",
+  "version": "0.1.0",
+  "description": "Create a Cove Mini App with TypeScript, local mock preview and archive packaging",
+  "type": "module",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tokenfunplus/cove-sdk.git",
+    "directory": "create-cove-app"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "create-cove-app": "./cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "project.mjs",
+    "dist"
+  ],
+  "scripts": {
+    "prepack": "node prepare.mjs"
+  }
+}
