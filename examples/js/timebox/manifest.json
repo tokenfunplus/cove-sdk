@@ -1,0 +1,32 @@
+{
+  "format": "cove.browser-app/1",
+  "publisher": "sdk-examples",
+  "app": "timebox",
+  "name": "Timebox",
+  "description": "Plan a focus session and keep one time block on this Mac.",
+  "version": "1.0.0",
+  "min_host_version": "0.1.0-beta.23",
+  "entry": "index.html",
+  "capabilities": [],
+  "views": {
+    "panel": "index.html",
+    "suggestFor": ["Plan a focus session", "Block time for a design review"]
+  },
+  "actions": [
+    {
+      "name": "schedule.prepare",
+      "description": "Open a proposed time block for review without saving it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 96 },
+          "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+          "time": { "type": "string", "minLength": 5, "maxLength": 5 },
+          "minutes": { "type": "string", "minLength": 1, "maxLength": 3 }
+        },
+        "required": ["title", "date", "time", "minutes"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

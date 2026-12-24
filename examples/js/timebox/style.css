@@ -1,0 +1,119 @@
+:root {
+  color-scheme: light dark;
+  --line: light-dark(#d1d8d6, #424d4e);
+  --muted: light-dark(#526561, #b5c7c3);
+  --accent: light-dark(#116755, #8fe3c9);
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  background: light-dark(#f3f6f4, #121918);
+  color: light-dark(#142e27, #f0f8f6);
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  margin: 0 auto;
+  max-width: 32rem;
+  padding: clamp(12px, 5vw, 30px);
+}
+header,
+.buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+header {
+  margin-bottom: 18px;
+}
+h1 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.dial {
+  height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: conic-gradient(var(--accent) 0 75%, transparent 75%);
+  box-shadow: inset 0 0 0 3px light-dark(#f3f6f4, #121918);
+}
+#scope {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+fieldset {
+  margin: 0;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: light-dark(white, #1b2423);
+}
+legend {
+  color: var(--accent);
+  font-weight: 650;
+  padding: 0 6px;
+}
+label {
+  display: block;
+  margin-top: 10px;
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+input,
+button {
+  border-radius: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 5px;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 0 12px;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+#save {
+  background: var(--accent);
+  color: light-dark(white, #103c31);
+  border-color: transparent;
+}
+#sample {
+  margin-bottom: 16px;
+  color: var(--accent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+p {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+#status {
+  margin: 12px 4px;
+}
