@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
-for (const example of ["brief", "translator"]) {
+for (const example of ["brief", "translator", "timebox"]) {
   const source = "../examples/js/" + example + "/";
   const html = await readFile(source + "index.html", "utf8");
   for (const mock of [false, true]) {

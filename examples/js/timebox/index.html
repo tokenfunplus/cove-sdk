@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Timebox</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="/cove-sdk.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="dial" aria-hidden="true"></span>
+        <h1>Timebox</h1>
+        <span id="scope">On this Mac</span>
+      </header>
+      <button id="sample" type="button" hidden>Try a sample task</button>
+      <fieldset id="editor" disabled>
+        <legend>Focus session</legend>
+        <label for="title">What are you working on?</label>
+        <input id="title" type="text" autocomplete="off" placeholder="Design review" required />
+        <label for="date">Date</label>
+        <input id="date" type="date" required />
+        <div class="pair">
+          <label>Local time<input id="time" type="time" required /></label>
+          <label>Minutes<input id="minutes" type="number" min="1" max="720" value="30" required /></label>
+        </div>
+        <p>Timebox keeps one block in this copy. Your calendar stays unchanged.</p>
+        <div class="buttons">
+          <button id="save" type="button" disabled>Save block</button>
+          <button id="discard" type="button" disabled>Discard edits</button>
+        </div>
+      </fieldset>
+      <p role="status" id="status">Opening Timebox…</p>
+    </main>
+  </body>
+</html>

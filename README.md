@@ -11,6 +11,7 @@ drafts. The host owns permissions, model selection and storage.
 | [API reference](js/API.md) | Signatures, grants and return types for 65 methods in 14 groups |
 | [Brief](examples/js/brief) | A working Mini App that summarizes notes locally and adds reviewed text to Chat |
 | [Translator](examples/js/translator) | A minimal local AI example with language selection, cancellation and an offline sample |
+| [Timebox](examples/js/timebox) | A panel suggested by Cove Intent that receives a reviewed Calendar task and saves an edited time block locally |
 | [Release guide](RELEASING.md) | Versioning, verification and the Cove integration procedure |
 
 ## Create a Mini App
@@ -78,9 +79,44 @@ Install the archive in Cove, grant text generation and select a managed
 on-device model for arbitrary input. The App never switches to an external
 model if local generation is unavailable.
 
+## Try Timebox with Cove Intent and Tasks
+
+Timebox is a repository example. Run `make install` and `make build` at the
+repository root. Open `js/dist/timebox-demo/index.html` and choose **Try a
+sample task**. The mock invokes the same action as Cove. Edit the proposal,
+discard it or save it for this demo session. Reloading resets the mock.
+
+For the full workflow, use a Cove Beta 29 development build with Tasks.
+Pack the App and open `timebox.coveapp` in Cove. No model or device grants
+are needed.
+
+```sh
+coveapp validate js/dist/timebox
+coveapp pack js/dist/timebox timebox.coveapp
+coveapp validate timebox.coveapp
+```
+
+- **Panel suggestion.** Install Cove Intent under **Settings → General**.
+  In Chat, type `Plan a focus session` without sending it. Open **Task
+  suggestions** and choose Timebox. Cove matches the
+  [manifest](examples/js/timebox/manifest.json) using `views.suggestFor`.
+  Opening the panel leaves the draft in Chat.
+- **Reviewed action.** Type `Schedule a meeting tomorrow at 15:30 for 45 minutes`
+  in Chat. Open **Tasks** or **Task suggestions → All tasks**. Check the
+  fields, choose **Open Timebox to review**, then **Confirm in Timebox**.
+  The manual Tasks flow also works without Cove Intent.
+- **Save.** Edit the proposed block and choose **Save block**. Reopen the same
+  copy to see the saved values. Each copy stores one block in SQLite. Saving
+  another block replaces it. The system calendar stays unchanged.
+
+The [handler](examples/js/timebox/app.ts) registers `schedule.prepare` after
+`cove.ready`. On confirmation, Tasks sends `title`, `date`
+(`YYYY-MM-DD`), `time` (local `HH:mm`) and `minutes` (1–720). The handler
+validates them and fills the editor. Only the save button writes the block.
+
 ## Develop the SDK
 
-- `make check` builds the example, runs tests and checks types, documentation
+- `make check` builds the examples, runs tests and checks types, documentation
   and formatting. Refresh the reference with `(cd js && pnpm docs:api)`.
 - `make test-host` runs Cove's SDK tests at a pinned commit from a sibling
   `../cove` checkout. It reads Git objects without changing that checkout.
@@ -92,9 +128,10 @@ model if local generation is unavailable.
   Set `COVEAPP_BIN` to include archive validation for both projects.
 
 The package version tracks the developer bindings. `cove.sdkVersion` reports
-the host API and `cove.version` reports the Cove release. Cove 0.1.0-beta.27
-ships SDK 1.22. The development runtime targets SDK 1.23, including the local
-processing tools. Test individual methods with `cove.supports` after startup.
+the host API and `cove.version` reports the Cove release. Cove 0.1.0-beta.28
+ships SDK 1.23.0 with reviewed local tools, paired phone capture and per-copy
+photo storage. The Beta 29 development build uses the same API for Intent
+and Tasks. Check individual methods with `cove.supports` after `cove.ready`.
 A paired phone, an inline view and a desktop panel can expose different methods.
 
 [MIT license](LICENSE)
