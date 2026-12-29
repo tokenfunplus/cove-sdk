@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 // Run the upstream regression suite against our generated artifacts without
 // modifying the host checkout or depending on the branch checked out there.
 const root = fileURLToPath(new URL("../", import.meta.url));
-const host = resolve(process.argv[2] ?? "../../cove");
+const host = resolve(process.argv[2] ?? process.env.COVE_REPO ?? "../../cove");
 const ref = process.argv[3] ?? "c270656d2303b942c3ad10b1adad7e685afd38d5";
 const temp = await mkdtemp(join(tmpdir(), "cove-sdk-test-"));
 const runtime = "services/local-service/internal/appruntime";

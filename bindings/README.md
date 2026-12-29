@@ -32,9 +32,15 @@ show the exact source layout and commands.
 | [Kotlin][app-kt] | Compile `Cove.kt` with the same tools and the Kotlin profile (`-Pkotlin`). Call the emitted `main()`. | The resulting `app.js` |
 | [Go][main-go] | Set the [local module replacement][go-mod] to your unpacked SDK directory. Use Go 1.24+ and `GOOS=js GOARCH=wasm go build -o app.wasm .`. Keep `main` alive. | `wasm_exec.js` from `$(go env GOROOT)/lib/wasm/`, then `go.js` |
 | [Swift][app-swift] | Compile `Cove.swift` in the same target with Swift.org 6.3.3 and its matching Embedded WebAssembly SDK. Use the [linker settings][package-swift] and rename the module to `app.wasm`. | `wasm.js` |
-| [Python][main-py] | Place `cove.py` beside `main.py`. Run `transcrypt -b -n -od python main.py` with Transcrypt 3.9.4. Package the generated JS modules under `python/`. | `python.js` imports `./python/main.js` |
+| [Python][main-py] | Place `cove.py` beside `main.py`. Run `transcrypt -b -n -od python main.py` with Transcrypt 3.9.4 on Python 3.12. Package the generated JS modules under `python/`. | `python.js` imports `./python/main.js` |
 | [Rust][app-rs] | Declare `mod cove;` beside `cove.rs`. Install the `wasm32-unknown-unknown` target and compile a Rust 2021 `cdylib` to `app.wasm`. | `wasm.js` |
 | [Dart][main-dart] | Import `cove.dart` and run `dart compile js --csp --no-source-maps -O2 -o app.js main.dart` with Dart 3.3+. | `app.js` |
+
+Compile outside the App directory. For Python, copy only the generated
+`*.js` modules into `python/`, preserving subdirectories. Leave
+`python/main.project` in the build directory. For Dart, copy only `app.js`
+and leave `app.js.deps` behind. Cove rejects these compiler metadata files
+during validation.
 
 Use browser-compatible libraries. TeaVM cannot load JNI libraries and
 Transcrypt cannot load CPython extensions. Include required runtime notices

@@ -17,6 +17,7 @@ test-host:
 
 release: check
 	cd js && pnpm release:prepare
+	node --test js/test/release.mjs
 
 test-preview: release
 	cd js && pnpm test:preview

@@ -27,6 +27,7 @@ async function exercise(browser, language, web) {
     if (!entry.isFile()) continue;
     const file = join(entry.parentPath, entry.name);
     let name = file.slice(web.length);
+    assert.match(name, /\.(js|wasm)$/, "Unexpected compiler output in App: " + name);
     let body = await readFile(file);
     if (name.endsWith(".wasm")) {
       name += "?cove-bytes";

@@ -85,8 +85,8 @@ model if local generation is unavailable.
   and formatting. Refresh the reference with `(cd js && pnpm docs:api)`.
 - `make test-host` runs Cove's SDK tests at a pinned commit from a sibling
   `../cove` checkout. It reads Git objects without changing that checkout.
-- `make release` checks the SDK and builds versioned SDK and CLI tarballs and host
-  assets locally. It installs the tarball in a clean consumer outside the repo.
+- `make release` verifies the npm SDK and CLI, stages host assets and all seven
+  language archives in `js/dist/release`, and checks the shared `SHA256SUMS`.
 - `make test-preview` runs the resulting App using the CLI and a temporary
   headless browser profile. Set the paths in the [release guide](RELEASING.md).
 - `make test-starter` installs the packaged CLI and exercises both templates.

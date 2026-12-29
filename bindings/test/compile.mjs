@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { cp, readFile, rm, writeFile } from "node:fs/promises";
+import childProcess from "node:child_process";
+import { cp, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,12 +17,14 @@ export async function compile(language, workingDirectory, webRoot, sdkRoot, prep
   };
   const binding = (name, dest = name) => cp(join(source, name), join(workingDirectory, dest));
   const run = (tool, args, env = process.env) =>
-    execFileSync(tool, args, {
-      cwd: workingDirectory,
-      env,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "inherit"],
-    }).trim();
+    childProcess
+      .execFileSync(tool, args, {
+        cwd: workingDirectory,
+        env,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "inherit"],
+      })
+      .trim();
   const app = join(webRoot, "app.js");
   const wasm = join(webRoot, "app.wasm");
   switch (language) {
@@ -87,8 +89,11 @@ export async function compile(language, workingDirectory, webRoot, sdkRoot, prep
     case "python":
       await fixture("main.py");
       await binding("cove.py");
-      run("transcrypt", ["-b", "-n", "-od", join(webRoot, "python"), "main.py"]);
-      await rm(join(webRoot, "python/main.project"), { force: true });
+      run("transcrypt", ["-b", "-n", "-od", "python", "main.py"]);
+      await cp(join(workingDirectory, "python"), join(webRoot, "python"), {
+        recursive: true,
+        filter: async path => path.endsWith(".js") || (await stat(path)).isDirectory(),
+      });
       await cp(join(source, "python.js"), app);
       break;
     case "dart":
@@ -102,10 +107,10 @@ export async function compile(language, workingDirectory, webRoot, sdkRoot, prep
         "--no-source-maps",
         "-O2",
         "-o",
-        app,
+        "app.js",
         "main.dart",
       ]);
-      await rm(app + ".deps", { force: true });
+      await cp(join(workingDirectory, "app.js"), app);
       break;
     default:
       throw new Error("Unknown binding " + language);
