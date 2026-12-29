@@ -5,7 +5,8 @@ subscription = None
 
 
 async def echo(data, reviewed):
-    return {"text": "action-ok"}
+    await cove.sdk_version()
+    return {"text": await cove.sql_data_version()}
 
 
 def changed(context):

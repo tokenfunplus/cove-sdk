@@ -137,7 +137,9 @@ export function createRequests(
 
   function cancelDocument() {
     for (const [id, request] of pending) {
-      if (request.bound) take(id)?.reject(interruptionError(request.method, "cancelled"));
+      // These reviews omit document IDs on the wire but end with their initiating page.
+      const review = request.method === "ai.generate" || request.method === "chat.addToDraft";
+      if (request.bound || review) take(id)?.reject(interruptionError(request.method, "cancelled"));
     }
   }
 

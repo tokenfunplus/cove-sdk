@@ -7,7 +7,11 @@ fun main(args: Array<String>) {
         when (text) {
             "subscribe" -> {
                 Cove.registerAction("echo") { _, complete ->
-                    complete.accept("""{"text":"action-ok"}""", "", "")
+                    Cove.call("sdkVersion", "[]") { _, _ ->
+                        Cove.call("sql.dataVersion", "[]") { version, error ->
+                            complete.accept("""{"text":$version}""", error, "")
+                        }
+                    }
                 }
                 subscription = Cove.onContextChange { events++ }
                 "true"

@@ -9,7 +9,10 @@ public final class App {
         Cove.onRunAsync(text -> switch (text) {
             case "subscribe" -> {
                 Cove.registerAction("echo", (argsJSON, complete) ->
-                    complete.accept("{\"text\":\"action-ok\"}", "", ""));
+                    Cove.sdkVersion().flatThen(ignored -> Cove.sqlDataVersion()).then(version -> {
+                        complete.accept("{\"text\":" + version + "}", "", "");
+                        return null;
+                    }));
                 subscription = Cove.onContextChange(context -> events++);
                 yield JSPromise.resolve("true");
             }

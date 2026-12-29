@@ -180,7 +180,8 @@ test("async calls discard old results and stale timers cannot start new work", a
     if (text === "first") {
       runId = id;
       await Promise.resolve();
-      request = ask();
+      // Pass the originating token across the async boundary.
+      request = ask(id);
       await started.promise;
     } else if (text === "next") await ask(runId);
     else return complete("", "", "callback_failed");
@@ -357,4 +358,103 @@ test("host codes survive JSON callbacks and supports includes only callable meth
   assert.equal((await call("browser.tabs.list", "[]")).json, "[1]");
   bridge.onRun(() => bridge.call("ai.generate", "[]", bridge.finish));
   await assert.rejects(bridge.run("test"), { code: "permission_denied", message: "No" });
+});
+
+test("action and context calls never borrow the run that happens to be pending", async () => {
+  const late = Promise.withResolvers();
+  const values = [];
+  let action, notify, finish, request;
+  const { bridge } = fixture({
+    ready: Promise.resolve(),
+    sql: { dataVersion: () => late.promise },
+    actions: { register: (_, handler) => (action = handler) },
+    ui: {
+      onContextChange(handler) {
+        notify = handler;
+        handler({ width: 1 });
+        return () => {};
+      },
+    },
+  });
+  const replies = [];
+  bridge.registerAction("echo", async (_, complete) => {
+    await Promise.resolve();
+    request = bridge.call("sql.dataVersion", "[]", json => {
+      values.push("action");
+      complete(json);
+    });
+  });
+  bridge.onRun((_, done) => {
+    finish = done;
+    // The initial notification is synchronous and re-enters the run.
+    bridge.onContextChange(() => {
+      replies.push(bridge.call("sql.dataVersion", "[]", () => values.push("context")));
+    });
+  });
+  const run = bridge.run("test");
+  await new Promise(setImmediate);
+  const reply = action({});
+  notify({ width: 2 });
+  await new Promise(setImmediate);
+  finish("true");
+  assert.equal(await run, "true");
+  late.resolve("ok");
+  await Promise.all([...replies, request]);
+  try {
+    assert.deepEqual(values.sort(), ["action", "context", "context"]);
+    assert.equal(await reply, "ok");
+  } finally {
+    // Also clear the action timer if a missing callback fails the assertion.
+    bridge.fatal("Test complete");
+    await reply.catch(() => {});
+  }
+});
+
+test("a stale run cannot register an action, add a listener or remove a live one", async () => {
+  const effects = [];
+  const { bridge } = fixture({
+    ready: Promise.resolve(),
+    actions: { register: name => effects.push(name) },
+    ui: {
+      onContextChange() {
+        effects.push("subscribe");
+        return () => effects.push("stop");
+      },
+    },
+  });
+  let staleId;
+  bridge.onEvent(() => {});
+  bridge.onRun((_, done, id) => {
+    staleId = id;
+    done("true");
+  });
+  await bridge.run("old");
+  const call = (method, args, id) =>
+    bridge.call(
+      method,
+      args,
+      () => effects.push("ok"),
+      () => effects.push("cancelled"),
+      id,
+    );
+  await call("ui.onContextChange", "[8]", 0);
+  await call("actions.register", '["echo",9]', staleId);
+  await call("ui.onContextChange", "[10]", staleId);
+  await call("ui.offContextChange", "[8]", staleId);
+  await call("ui.offContextChange", "[8]", 0);
+  assert.deepEqual(effects, ["subscribe", "ok", "cancelled", "cancelled", "cancelled", "stop", "ok"]);
+});
+
+test("after an await, use the run completion callback or an explicit run ID", { timeout: 2000 }, async () => {
+  const { bridge } = fixture({ ready: Promise.resolve(), sql: { dataVersion: () => "live" } });
+  bridge.onRun(async (input, complete, id) => {
+    await Promise.resolve();
+    if (input === "token") return bridge.call("sql.dataVersion", "[]", bridge.finish, undefined, id);
+    if (input === "complete") return bridge.call("sql.dataVersion", "[]", complete);
+    await bridge.call("sql.dataVersion", "[]", bridge.finish);
+  });
+  // An ambiguous finish must reject the awaiting caller without leaving it busy.
+  await assert.rejects(bridge.run("unowned"), { code: "callback_failed" });
+  assert.equal(await bridge.run("complete"), '"live"');
+  assert.equal(await bridge.run("token"), '"live"');
 });

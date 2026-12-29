@@ -69,6 +69,7 @@ export function createMockCove(options: MockOptions = {}): MockCove {
   };
   const names = Object.keys(requests) as RpcName[];
   let revision = 0;
+  let mediaExportFormats: CoveContext["mediaExportFormats"];
 
   function setContext(patch: Partial<CoveContext>) {
     const next = { ...context.getContext(), ...patch };
@@ -88,7 +89,13 @@ export function createMockCove(options: MockOptions = {}): MockCove {
       revision++;
       actions.clearSelection();
     }
-    context.update({ mediaExportFormats: next.mediaExportFormats, ...patch, methods });
+    // Read-only views hide export formats without changing the mock host's configuration.
+    if (Object.hasOwn(patch, "mediaExportFormats")) {
+      mediaExportFormats = Array.isArray(patch.mediaExportFormats)
+        ? [...patch.mediaExportFormats]
+        : undefined;
+    }
+    context.update({ ...patch, mediaExportFormats, methods });
   }
   setContext(options.context ?? {});
 
@@ -98,10 +105,10 @@ export function createMockCove(options: MockOptions = {}): MockCove {
     handlers["chat.updateReply"] = async (...args) => {
       const current = ++revision;
       actions.clearSelection();
-      const result = await updateReply(...args);
       const [text, label, options] = args;
-      if (current === revision)
-        actions.publish(result.selectionId, { text, label, editable: options?.editable });
+      const publication = { text, label, editable: options?.editable };
+      const result = await updateReply(...args);
+      if (current === revision) actions.publish(result.selectionId, publication);
       return result;
     };
   }

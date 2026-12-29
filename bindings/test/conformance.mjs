@@ -111,6 +111,46 @@ function installHost(names) {
 }
 export const stubSource = `(${installHost.toString()})(${JSON.stringify(methods.map(m => m.name))})`;
 
+// Exercise the compiled handler across an asynchronous boundary. Hold its SQL
+// reply until the unrelated run finishes, without relying on timer ordering.
+async function overlappingAction() {
+  const aiStarted = Promise.withResolvers();
+  const sqlStarted = Promise.withResolvers();
+  const ai = Promise.withResolvers();
+  const sql = Promise.withResolvers();
+  const { generate } = cove.ai;
+  const { dataVersion } = cove.sql;
+  cove.ai.generate = () => {
+    aiStarted.resolve();
+    return ai.promise;
+  };
+  cove.sql.dataVersion = () => {
+    sqlStarted.resolve();
+    return sql.promise;
+  };
+  async function exercise() {
+    const run = CoveBridge.run("check:ai.generate");
+    await aiStarted.promise;
+    const action = globalThis.echo({ text: "sample" }, { id: "test" });
+    await sqlStarted.promise;
+    ai.resolve("run-ok");
+    const result = JSON.parse(await run);
+    sql.resolve("action-ok");
+    return [result, await action];
+  }
+  let timer;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error("Concurrent action or run lost its reply")), 5000);
+    });
+    return await Promise.race([exercise(), timeout]);
+  } finally {
+    clearTimeout(timer);
+    cove.ai.generate = generate;
+    cove.sql.dataVersion = dataVersion;
+  }
+}
+
 export async function conformance(language, frame, run) {
   const special = {
     version: "test",
@@ -140,11 +180,12 @@ export async function conformance(language, frame, run) {
   await frame.evaluate(() => globalThis.notifyContext({ width: 2 }));
   assert.deepEqual(await run("events"), { value: 2 });
   const answer = await frame.evaluate(() => globalThis.echo({ text: "sample" }, { id: "test" }));
-  assert.deepEqual(answer, { text: "action-ok" });
+  assert.deepEqual(answer, { text: "token" });
+  assert.deepEqual(await frame.evaluate(overlappingAction), ["run-ok", { text: "action-ok" }]);
   assert.deepEqual(await run("unsubscribe"), { value: true });
   await frame.evaluate(() => globalThis.notifyContext({ width: 3 }));
   assert.deepEqual(await run("events"), { value: 2 });
-  if (language === "swift") await checkSwiftStale(run);
+  if (language === "swift") await checkSwiftStale(run, frame);
   if (language === "go") {
     assert.equal((await run("empty-error")).code, "callback_failed");
     assert.deepEqual(await run("delayed"), { value: true });

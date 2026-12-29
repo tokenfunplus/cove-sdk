@@ -5,10 +5,10 @@ void main() {
   late int subscription;
   cove.onRunAsync((text) async {
     if (text == 'subscribe') {
-      cove.registerAction(
-        'echo',
-        (input, reviewed) async => {'text': 'action-ok'},
-      );
+      cove.registerAction('echo', (input, reviewed) async {
+        await cove.sdkVersion();
+        return {'text': await cove.sqlDataVersion()};
+      });
       subscription = cove.onContextChange((context) => events++);
       return true;
     }

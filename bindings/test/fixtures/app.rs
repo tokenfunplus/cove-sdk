@@ -9,7 +9,13 @@ thread_local! {
 fn subscribe() {
     cove::register_action(
         "echo",
-        |_, reply| reply(Ok(r#"{"text":"action-ok"}"#.into())),
+        |_, reply| {
+            cove::sdk_version(move |_| {
+                cove::sql_data_version(move |result| {
+                    reply(result.map(|version| format!(r#"{{"text":{version}}}"#)))
+                })
+            })
+        },
         |registered| {
             if let Err(error) = registered {
                 return cove::finish_detailed(Err(error));

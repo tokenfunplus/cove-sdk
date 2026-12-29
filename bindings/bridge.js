@@ -49,7 +49,7 @@
   function onContextChange(handler, id = nextId()) {
     if (subscriptions.has(id) || typeof handler !== "function")
       throw failure("Invalid context listener.", "invalid_arguments");
-    const stop = cove.ui.onContextChange(context => handler(JSON.stringify(context)));
+    const stop = cove.ui.onContextChange(context => withRun(undefined, handler, JSON.stringify(context)));
     subscriptions.set(id, stop);
     return id;
   }
@@ -87,7 +87,9 @@
           replies.set(id, { resolve, reject, timer });
           const fail = error => complete("", error?.message, error?.code || "callback_failed");
           try {
-            Promise.resolve(handler(JSON.stringify([input, reviewed ?? null]), complete, id)).catch(fail);
+            Promise.resolve(
+              withRun(undefined, handler, JSON.stringify([input, reviewed ?? null]), complete, id),
+            ).catch(fail);
           } catch (error) {
             fail(error);
           }
@@ -172,18 +174,25 @@
       );
   }
 
-  async function dispatch(run, callback, ...args) {
+  // Only synchronous calls inherit a run. A listener can fire immediately
+  // during registration, so clear the caller's scope for event delivery.
+  function withRun(run, callback, ...args) {
     const previous = callbackRun;
-    let result;
     try {
-      try {
-        callbackRun = run;
-        result = callback(...args);
-      } finally {
-        callbackRun = previous;
-      }
-      await result;
+      callbackRun = run;
+      return callback(...args);
+    } finally {
+      callbackRun = previous;
+    }
+  }
+
+  async function dispatch(run, callback, ...args) {
+    try {
+      await withRun(run, callback, ...args);
     } catch (error) {
+      // With no captured run, only the caller awaiting this callback can
+      // handle its failure. Never settle an unrelated active run.
+      if (!run) throw error;
       settle(run, "", error || failure("App callback failed.", "callback_failed"));
     }
   }
@@ -220,12 +229,12 @@
       });
     },
     async call(method, argsJSON, done, discard, runId) {
-      // An explicit token also covers calls scheduled after an await/timer.
-      // Zero denotes a page-lifetime operation (e.g. an action handler).
-      const unscoped = runId === 0 || events.has(method);
-      const run = unscoped ? undefined : (callbackRun ?? pending);
-      const stale = () =>
-        !unscoped && ((runId !== undefined && runId !== pending?.id) || (run && run !== pending));
+      // Only an explicit ID identifies the originating run after an await.
+      // Zero denotes page callbacks. Listener registration still belongs
+      // to its caller, even though later events outlive that run.
+      const id = runId ?? callbackRun?.id;
+      const run = id && id === pending?.id ? pending : undefined;
+      const stale = () => id && (!run || run !== pending);
       let json = "",
         message = "",
         code = "";

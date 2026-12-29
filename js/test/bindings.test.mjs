@@ -272,6 +272,27 @@ test("mock checks audio buffers, connected export formats and camera reference s
   assert.equal(mock.media.supportsExport("video/mp4"), false);
 });
 
+test("mock remembers configured export formats across read-only views", () => {
+  const formats = ["video/mp4"];
+  const mock = createMockCove({
+    context: { mediaExportFormats: formats },
+    handlers: { "media.export": () => ({ downloaded: true }) },
+  });
+  mock.mock.setContext({ surface: "inline" });
+  assert.equal(mock.supports("media.supportsExport"), false);
+  assert.equal(mock.ui.getContext().mediaExportFormats, undefined);
+  formats.length = 0;
+  mock.mock.setContext({ surface: "page" });
+  assert.equal(mock.media.supportsExport("video/mp4"), true);
+  mock.mock.setContext({ surface: "inline", mediaExportFormats: ["video/webm"] });
+  mock.mock.setContext({ surface: "panel" });
+  assert.equal(mock.media.supportsExport("video/mp4"), false);
+  assert.equal(mock.media.supportsExport("video/webm"), true);
+  mock.mock.setContext({ mediaExportFormats: undefined });
+  mock.mock.setContext({ width: 500 });
+  assert.equal(mock.supports("media.supportsExport"), false);
+});
+
 test("mock chat edits consume only the latest editable selection once", async () => {
   const pending = Promise.withResolvers();
   const mock = createMockCove({
@@ -294,6 +315,9 @@ test("mock chat edits consume only the latest editable selection once", async ()
   await assert.rejects(mock.mock.invoke("chat.edit", {}, "old"), /selection changed/);
   assert.deepEqual(await mock.mock.invoke("chat.edit", {}, selectionId), { text: "this" });
   await assert.rejects(mock.mock.invoke("chat.edit", {}, selectionId), /selection changed/);
-  await mock.chat.updateReply("draft", undefined, { editable: false });
+  const options = { editable: false };
+  const draft = mock.chat.updateReply("draft", undefined, options);
+  options.editable = true;
+  await draft;
   await assert.rejects(mock.mock.invoke("chat.edit", {}, "draft"), /selection changed/);
 });

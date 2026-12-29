@@ -16,7 +16,15 @@ func main() {
 		switch text {
 		case "subscribe":
 			err := cove.RegisterAction("echo", func(_ json.RawMessage, reply cove.Callback) {
-				reply(json.RawMessage(`{"text":"action-ok"}`), nil)
+				cove.SdkVersion(func(_ json.RawMessage, err error) {
+					if err != nil {
+						reply(nil, err)
+						return
+					}
+					cove.SQLDataVersion(func(version json.RawMessage, err error) {
+						reply(json.RawMessage(`{"text":`+string(version)+`}`), err)
+					})
+				})
 			})
 			unsubscribe = cove.OnContextChange(func(_ json.RawMessage) { events++ })
 			complete(json.RawMessage("true"), err)

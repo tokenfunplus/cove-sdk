@@ -135,6 +135,76 @@ test("failed sends release pending slots, and closing a page rejects every outst
   assert.equal(h.timers.size, 0);
 });
 
+test("cache restoration cancels desktop reviews and preserves unbound storage and cancellation replies", async () => {
+  const h = host();
+  await h.send({
+    type: "host-context",
+    documentId: h.documentId,
+    value: { surface: "panel", methods: ["browser.tabs.commit"] },
+  });
+  const generate = h.sdk.ai.generate("test");
+  const draft = h.sdk.chat.addToDraft("review");
+  const commit = h.sdk.browser.tabs.commit({ approval: "approval" });
+  const cancel = h.sdk.ai.cancel();
+  const query = h.sdk.sql.query("SELECT 1");
+  const [modelRequest, draftRequest, , cancelRequest, queryRequest] = h.messages.slice(-5);
+  assert.equal(modelRequest.documentId, undefined);
+  assert.equal(draftRequest.documentId, undefined);
+  h.events.pagehide({ persisted: true });
+  h.events.pageshow({ persisted: true });
+  assert.notEqual(h.messages.at(-1).documentId, h.documentId);
+  await h.send({ type: "response", id: modelRequest.id, value: "old result" });
+  await h.send({ type: "response", id: draftRequest.id, value: { ok: true } });
+  await assert.rejects(generate, { code: "cancelled" });
+  await assert.rejects(draft, { code: "cancelled" });
+  await assert.rejects(commit, { code: "tab_commit_unknown" });
+  assert.equal(h.timers.size, 2);
+  await h.send({ type: "response", id: cancelRequest.id, value: true });
+  await h.send({ type: "response", id: queryRequest.id, value: { rows: [1] } });
+  assert.equal(await cancel, true);
+  assert.deepEqual(await query, [1]);
+  assert.equal(h.timers.size, 0);
+});
+
+test("a cached phone document retains AI and draft requests on its private port", async () => {
+  const h = host({ phone: true });
+  const generate = h.sdk.ai.generate("test");
+  const draft = h.sdk.chat.addToDraft("review");
+  const [modelRequest, draftRequest] = h.messages.slice(-2);
+  h.events.pagehide({ persisted: true });
+  h.events.pageshow({ persisted: true });
+  assert.equal(h.messages.at(-1).documentId, h.documentId);
+  await h.send({ type: "response", id: modelRequest.id, value: "answer" });
+  await h.send({ type: "response", id: draftRequest.id, value: { ok: true } });
+  assert.equal(await generate, "answer");
+  assert.equal((await draft).ok, true);
+  assert.equal(h.timers.size, 0);
+});
+
+test("a host listener that fails during initial delivery is removed only if newly added", async () => {
+  const h = host();
+  const error = new Error("Not ready");
+  let fail = true;
+  let calls = 0;
+  const listener = () => {
+    calls++;
+    if (fail) throw error;
+  };
+  assert.throws(() => h.sdk.ui.onContextChange(listener), error);
+  await h.send({ type: "host-context", value: { width: 1 } });
+  assert.equal(calls, 1);
+  fail = false;
+  const stop = h.sdk.ui.onContextChange(listener);
+  fail = true;
+  assert.throws(() => h.sdk.ui.onContextChange(listener), error);
+  fail = false;
+  await h.send({ type: "host-context", value: { width: 2 } });
+  assert.equal(calls, 4);
+  stop();
+  await h.send({ type: "host-context", value: { width: 3 } });
+  assert.equal(calls, 4);
+});
+
 test("desktop OCR discards provided images and phone requests retain their port across cache restoration", async () => {
   for (const phone of [false, true]) {
     const h = host({ phone });
