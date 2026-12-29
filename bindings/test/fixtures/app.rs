@@ -4,6 +4,14 @@ use std::cell::Cell;
 thread_local! {
     static LISTENER: Cell<i32> = const { Cell::new(0) };
     static EVENTS: Cell<usize> = const { Cell::new(0) };
+    static RELEASED: Cell<usize> = const { Cell::new(0) };
+}
+
+struct Capture;
+impl Drop for Capture {
+    fn drop(&mut self) {
+        RELEASED.set(RELEASED.get() + 1);
+    }
 }
 
 fn subscribe() {
@@ -35,6 +43,32 @@ fn subscribe() {
 
 fn run(text: String) {
     match text.as_str() {
+        "abandon-listeners" => {
+            let context = Capture;
+            let action = Capture;
+            cove::on_context_change(
+                move |_| {
+                    let _ = &context;
+                },
+                |_| unreachable!(),
+            );
+            cove::register_action(
+                "abandoned",
+                move |_, _| {
+                    let _ = &action;
+                },
+                |_| unreachable!(),
+            );
+            cove::finish(Ok("true".into()));
+        }
+        "released" => cove::finish(Ok(RELEASED.get().to_string())),
+        "race-listener" => {
+            cove::sdk_version(cove::finish_detailed);
+            cove::on_context_change(
+                |_| EVENTS.set(EVENTS.get() + 1),
+                |result| LISTENER.set(result.unwrap()),
+            );
+        }
         "subscribe" => subscribe(),
         "events" => cove::finish(Ok(EVENTS.get().to_string())),
         "unsubscribe" => cove::off_context_change(LISTENER.get(), |result| {

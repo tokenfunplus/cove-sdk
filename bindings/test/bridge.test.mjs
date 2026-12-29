@@ -410,6 +410,46 @@ test("action and context calls never borrow the run that happens to be pending",
   }
 });
 
+test("WebAssembly listener changes and acknowledgements finish in the same turn", async () => {
+  const effects = [];
+  const { bridge } = fixture({
+    ready: Promise.resolve(),
+    sdkVersion: "test",
+    actions: { register: name => effects.push(name) },
+    ui: {
+      onContextChange(notify) {
+        notify({ width: 1 });
+        return () => effects.push("stop");
+      },
+    },
+  });
+  bridge.onEvent(id => effects.push(id));
+  const calls = [];
+  bridge.onRun((text, finish, id) => {
+    // This earlier metadata call ends the run on its first reply.
+    calls.push(bridge.call("sdkVersion", "[]", finish, undefined, id));
+    const change = (method, args) =>
+      calls.push(
+        bridge.call(
+          method,
+          args,
+          (json, error) => effects.push(error || JSON.parse(json)),
+          () => effects.push("discarded"),
+          id,
+        ),
+      );
+    if (text === "add") {
+      change("ui.onContextChange", "[8]");
+      change("actions.register", '["echo",9]');
+    } else change("ui.offContextChange", "[8]");
+  });
+  for (const text of ["add", "remove"]) {
+    assert.equal(await bridge.run(text), '"test"');
+    await Promise.all(calls.splice(0));
+  }
+  assert.deepEqual(effects, [8, 8, "echo", null, "stop", null]);
+});
+
 test("a stale run cannot register an action, add a listener or remove a live one", async () => {
   const effects = [];
   const { bridge } = fixture({

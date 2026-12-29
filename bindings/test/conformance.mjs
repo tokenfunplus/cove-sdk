@@ -185,7 +185,23 @@ export async function conformance(language, frame, run) {
   assert.deepEqual(await run("unsubscribe"), { value: true });
   await frame.evaluate(() => globalThis.notifyContext({ width: 3 }));
   assert.deepEqual(await run("events"), { value: 2 });
-  if (language === "swift") await checkSwiftStale(run, frame);
+  if (language === "swift") {
+    await checkSwiftStale(run, frame);
+    assert.deepEqual(await run("race-action"), { value: "test-sdk" });
+    assert.deepEqual(await frame.evaluate(() => globalThis.racingEcho({})), { text: "ready" });
+  }
+  if (language === "rust") {
+    // A synchronous finish discards unstarted registrations and their captured handlers.
+    assert.deepEqual(await run("abandon-listeners"), { value: true });
+    assert.deepEqual(await run("released"), { value: 2 });
+    assert.equal(await frame.evaluate(() => Object.hasOwn(globalThis, "abandoned")), false);
+    // A concurrent version reply must leave the registered listener removable.
+    assert.deepEqual(await run("race-listener"), { value: "test-sdk" });
+    assert.deepEqual(await run("events"), { value: 3 });
+    assert.deepEqual(await run("unsubscribe"), { value: true });
+    await frame.evaluate(() => globalThis.notifyContext({ width: 4 }));
+    assert.deepEqual(await run("events"), { value: 3 });
+  }
   if (language === "go") {
     assert.equal((await run("empty-error")).code, "callback_failed");
     assert.deepEqual(await run("delayed"), { value: true });

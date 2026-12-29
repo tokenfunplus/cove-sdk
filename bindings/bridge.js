@@ -113,10 +113,7 @@
   }
 
   const events = new Set(["ui.onContextChange", "ui.offContextChange", "actions.register"]);
-  async function invoke(method, argsJSON, run) {
-    await cove.ready;
-    if (terminal) throw terminal;
-    if (run && run !== pending) throw failure("Run ended.", "cancelled");
+  function invoke(method, argsJSON) {
     const args = JSON.parse(argsJSON);
     if (!Array.isArray(args)) throw failure("Expected an array of SDK arguments.", "invalid_arguments");
     if (method === "supports") return Boolean(lookup(args[0]) && cove.supports(args[0]));
@@ -126,6 +123,10 @@
     const fn = lookup(method);
     if (!fn) throw failure("Unknown or unsupported Cove SDK method.", "unsupported");
     if (events.has(method)) return subscribe(method, args);
+    return request(method, fn, args);
+  }
+
+  async function request(method, fn, args) {
     const options = args[0];
     if (method === "audio.save" && options) options.bytes = bytes(options.bytes).buffer;
     if (method === "camera.capture" && options) {
@@ -237,9 +238,18 @@
       const stale = () => id && (!run || run !== pending);
       let json = "",
         message = "",
-        code = "";
+        code = "",
+        applied = false;
       try {
-        if (!stale()) json = JSON.stringify((await invoke(method, argsJSON, run)) ?? null);
+        if (!stale()) await cove.ready;
+        if (!stale()) {
+          if (terminal) throw terminal;
+          const result = invoke(method, argsJSON);
+          // Subscription changes are synchronous. A different reply can end
+          // this run at any await, so acknowledge each change in the same turn.
+          applied = events.has(method);
+          json = JSON.stringify((applied ? result : await result) ?? null);
+        }
       } catch (error) {
         message = error?.message || "Cove request failed.";
         code =
@@ -249,7 +259,7 @@
               ? "invalid_arguments"
               : "request_failed";
       }
-      if (stale()) {
+      if (!applied && stale()) {
         if (discard) await dispatch(run, discard);
         return;
       }

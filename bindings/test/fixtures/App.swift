@@ -7,6 +7,12 @@ nonisolated(unsafe) private var staleRegistration = "pending"
 
 func run(_ text: String) {
     Cove.task {
+        if text == "race-action" {
+            Task {
+                _ = await Cove.registerAction("racingEcho") { _ in .success(#"{"text":"ready"}"#) }
+            }
+            return await Cove.sdkVersion()
+        }
         if text == "start-child" {
             Task {
                 switch await Cove.call("sql.dataVersion", "[]") {

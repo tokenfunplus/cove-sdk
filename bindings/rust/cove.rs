@@ -25,14 +25,17 @@ pub struct CoveError {
 
 pub type Reply = Result<String, String>;
 pub type Response = Result<String, CoveError>;
-type Callback = Box<dyn FnOnce(Response)>;
+struct PendingCall {
+    done: Box<dyn FnOnce(Response)>,
+    registering: Option<i32>,
+}
 pub type ActionReply = Box<dyn FnOnce(Response)>;
 enum Listener {
     Context(Box<dyn Fn(String)>),
     Action(Box<dyn Fn(String, ActionReply)>),
 }
 thread_local! {
-    static PENDING: RefCell<Vec<Option<Callback>>> = const { RefCell::new(Vec::new()) };
+    static PENDING: RefCell<Vec<Option<PendingCall>>> = const { RefCell::new(Vec::new()) };
     static LISTENERS: RefCell<BTreeMap<i32, Rc<Listener>>> = const { RefCell::new(BTreeMap::new()) };
     static NEXT_LISTENER: Cell<i32> = const { Cell::new(1) };
 }
@@ -111,6 +114,15 @@ pub fn call(method: &str, args: &str, done: impl FnOnce(Reply) + 'static) {
 
 /// Like call, preserving the host's error code for programmatic recovery.
 pub fn call_detailed(method: &str, args: &str, done: impl FnOnce(Response) + 'static) {
+    request(method, args, None, done)
+}
+
+fn request(
+    method: &str,
+    args: &str,
+    registering: Option<i32>,
+    done: impl FnOnce(Response) + 'static,
+) {
     let id = PENDING.with_borrow_mut(|pending| {
         let id = pending
             .iter()
@@ -119,7 +131,10 @@ pub fn call_detailed(method: &str, args: &str, done: impl FnOnce(Response) + 'st
         if id == pending.len() {
             pending.push(None);
         }
-        pending[id] = Some(Box::new(done));
+        pending[id] = Some(PendingCall {
+            done: Box::new(done),
+            registering,
+        });
         id
     });
     unsafe { send(method.as_ptr(), method.len(), args.as_ptr(), args.len(), id) }
@@ -176,12 +191,7 @@ pub fn register_action(
 ) {
     let id = listen(Listener::Action(Box::new(handler)));
     let args = format!("[{},{}]", quote(name), id);
-    call_detailed("actions.register", &args, move |result| {
-        if result.is_err() {
-            remove_listener(id);
-        }
-        done(result)
-    });
+    request("actions.register", &args, Some(id), done);
 }
 
 /// The first [context] notification can arrive before registration completes.
@@ -190,12 +200,12 @@ pub fn on_context_change(
     done: impl FnOnce(Result<i32, CoveError>) + 'static,
 ) {
     let id = listen(Listener::Context(Box::new(handler)));
-    call_detailed("ui.onContextChange", &format!("[{}]", id), move |result| {
-        if result.is_err() {
-            remove_listener(id);
-        }
-        done(result.map(|_| id))
-    });
+    request(
+        "ui.onContextChange",
+        &format!("[{}]", id),
+        Some(id),
+        move |result| done(result.map(|_| id)),
+    );
 }
 
 pub fn off_context_change(id: i32, done: impl FnOnce(Response) + 'static) {
@@ -309,13 +319,20 @@ unsafe extern "C" fn cove_event(ptr: *mut u8, len: usize, listener: i32, invocat
 #[no_mangle]
 unsafe extern "C" fn cove_done(ptr: *mut u8, len: usize, id: usize, status: i32, code_len: usize) {
     let text = take_text(ptr, len);
-    let done = PENDING
+    let call = PENDING
         .with_borrow_mut(|pending| pending[id].take())
         .unwrap();
+    // A run may end before the bridge installs a listener. Release its
+    // captures even when the application callback must not run.
+    if status != 1 {
+        if let Some(listener) = call.registering {
+            remove_listener(listener);
+        }
+    }
     if status == -1 {
         return; // Discarded reply from a completed run.
     }
-    done(if status == 1 {
+    (call.done)(if status == 1 {
         Ok(text)
     } else {
         let (code, message) = text.split_at(code_len);
