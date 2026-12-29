@@ -65,7 +65,12 @@ jobs:
           tar xzf swift.tar.gz
           rm swift.tar.gz
           swift_bin="$RUNNER_TEMP/$release-ubuntu24.04/usr/bin"
-          "$swift_bin/swift" sdk install "$base/wasm-sdk/$release/${release}_wasm.artifactbundle.tar.gz" --checksum cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
+          # Avoid SwiftPM's network installer. Compile with the verified bundle in this job only.
+          curl -fsSL --retry 3 "$base/wasm-sdk/$release/${release}_wasm.artifactbundle.tar.gz" -o wasm-sdk.tar.gz
+          echo "cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7  wasm-sdk.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/swift-sdks"
+          tar xzf wasm-sdk.tar.gz -C "$RUNNER_TEMP/swift-sdks"
+          echo "SWIFT_SDKS_PATH=$RUNNER_TEMP/swift-sdks" >> "$GITHUB_ENV"
           echo "$swift_bin" >> "$GITHUB_PATH"
       - name: Test all seven SDK archives in Chromium
         run: |
