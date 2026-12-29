@@ -74,6 +74,42 @@
     }
   }
 
+  // Cove pauses every action in the frame during a foreground review. The
+  // bridge's orphan cleanup must also pause, including for sequential reviews.
+  // Each request still has its own deadline in the JS SDK.
+  let reviews = 0;
+  const reviewMethods = new Set([
+    "speech.transcribe",
+    "files.save",
+    "media.export",
+    "audio.open",
+    "audio.save",
+    "web.readPage",
+    "camera.capture",
+  ]);
+
+  function armCleanup(id, reply) {
+    reply.started = performance.now();
+    reply.timer = setTimeout(() => respond(id, "", "Action timed out.", "timeout"), reply.remaining);
+  }
+
+  async function reviewedRequest(fn, args) {
+    if (++reviews === 1) {
+      const now = performance.now();
+      for (const reply of replies.values()) {
+        clearTimeout(reply.timer);
+        reply.remaining = Math.max(0, reply.remaining - (now - reply.started));
+      }
+    }
+    try {
+      return await fn(...args);
+    } finally {
+      if (--reviews === 0) {
+        for (const [id, reply] of replies) armCleanup(id, reply);
+      }
+    }
+  }
+
   function registerAction(name, handler) {
     if (typeof handler !== "function") throw failure("Expected an action handler.", "invalid_arguments");
     cove.actions.register(
@@ -83,8 +119,9 @@
           if (terminal) return reject(terminal);
           const id = nextId();
           const complete = (result, error, code) => respond(id, result, error, code);
-          const timer = setTimeout(() => complete("", "Action timed out.", "timeout"), 180000);
-          replies.set(id, { resolve, reject, timer });
+          const reply = { resolve, reject, remaining: 180_000 };
+          replies.set(id, reply);
+          if (!reviews) armCleanup(id, reply);
           const fail = error => complete("", error?.message, error?.code || "callback_failed");
           try {
             Promise.resolve(
@@ -140,7 +177,8 @@
       args[0] = undefined;
     if (method === "chat.updateReply" && args[1] === null) args[1] = undefined;
     if ((method === "sql.query" || method === "sql.execute") && args[1] === null) args[1] = [];
-    const value = await fn(...args);
+    const review = method.startsWith("images.") || method.startsWith("local.") || reviewMethods.has(method);
+    const value = review ? await reviewedRequest(fn, args) : await fn(...args);
     if (method === "audio.open" && value) return { ...value, bytes: Array.from(new Uint8Array(value.bytes)) };
     // The SDK exposes equivalent id-based pick/extend/locate/close methods.
     if (method === "browser.requestSession" && value) return { id: value.id, domain: value.domain };

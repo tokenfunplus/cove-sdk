@@ -8,11 +8,52 @@ class CoveError(Exception):
         self.message = message or "Cove request failed."
 
 
+# Transcrypt adds methods to the data object and filters py_* and __*__ keys.
+# Keep the JSON data separate, including for SQL aliases like hasOwnProperty.
+# Use row.get(key) for arbitrary names: without operator overloading, Transcrypt
+# compiles row["py_get"] and the method row.get to the same JS property.
+_dict_methods = dict()
+
+
+def _dict_property(data, prop):
+    if prop == "py_get":
+        def lookup(key, fallback=None):
+            return data[key] if Object.hasOwn(data, key) else fallback
+        return lookup
+    if prop == "py_items":
+        return lambda: Object.entries(data)
+    if prop == "py_keys":
+        return lambda: Object.js_keys(data)
+    if prop == "py_values":
+        return lambda: Object.js_values(data)
+    if prop == "py_copy":
+        return lambda: __new__(Proxy(Object.fromEntries(Object.entries(data)), _dict_handler))
+    if prop == "__iter__" or prop == Symbol.iterator:
+        return lambda: iter(Object.js_keys(data))
+    if prop == "__len__":
+        return lambda: len(Object.js_keys(data))
+    if prop == "__contains__":
+        return lambda key: Object.hasOwn(data, key)
+    if prop == "toJSON":
+        return lambda: data
+    if prop == "__class__":
+        return dict
+    if Object.hasOwn(_dict_methods, prop):
+        return _dict_methods[prop].bind(data)
+    return data[prop]
+
+
+_dict_handler = {
+    "get": _dict_property,
+    "has": lambda data, key: Object.hasOwn(_dict_methods, key) or Object.hasOwn(data, key),
+}
+
+
 def _decode(text):
     # A JSON reviver visits children first, including objects inside arrays.
     def revive(key, value):
         if value is not None and Object.getPrototypeOf(value) is Object.prototype:
-            return dict(value)
+            return __new__(Proxy(value, _dict_handler))
         return value
 
     return JSON.parse(text, revive)

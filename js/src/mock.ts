@@ -80,6 +80,7 @@ export function createMockCove(options: MockOptions = {}): MockCove {
       if (typeof handlers[name] !== "function") continue;
       if (phone && !phoneMethods.has(name)) continue;
       if (phone && name === "media.put" && next.phoneCanEdit !== true) continue;
+      if (name === "ui.openChromeSetup" && surface !== "page") continue;
       if (name === "chat.updateReply" && (surface !== "panel" || next.suggestedText?.placement !== "chat"))
         continue;
       const inline = name === "ui.setInlineHeight" || name === "ui.openPanelWithDraft";

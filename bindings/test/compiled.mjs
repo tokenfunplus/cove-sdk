@@ -131,6 +131,31 @@ async function exercise(browser, language, web) {
     assets.set("/cove-sdk.js", stubSource);
     await page.reload();
     await conformance(language, frame, run);
+    if (language === "python") {
+      // SQL aliases and nested action input can shadow Transcrypt's dictionary methods.
+      const row = {
+        hasOwnProperty: 1,
+        py_get: 2,
+        py_items: 3,
+        constructor: 4,
+        __class__: 5,
+        ["__proto__"]: 6,
+        length: 99,
+      };
+      const expectedRow = [row, Object.entries(row), Object.keys(row), Object.values(row)];
+      // Use JSON across the Playwright boundary to retain an own "__proto__" property.
+      const [result, nested] = await frame.evaluate(
+        async (_, json) => {
+          const rows = [JSON.parse(json)];
+          cove.sql.query = async () => rows;
+          return [await CoveBridge.run("column-names"), JSON.stringify(await globalThis.echo({ rows }))];
+        },
+        JSON.stringify(row),
+        { timeout: 20000 },
+      );
+      assert.deepEqual(JSON.parse(result), expectedRow);
+      assert.deepEqual(JSON.parse(nested), expectedRow);
+    }
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

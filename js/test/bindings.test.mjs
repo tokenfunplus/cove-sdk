@@ -71,6 +71,20 @@ test("surface changes notify listeners and limit mock methods", async () => {
   assert.equal(mock.supports("local.table"), true);
 });
 
+test("mock Chrome setup is available only on desktop pages", async () => {
+  const mock = createMockCove({ handlers: { "ui.openChromeSetup": () => ({ ok: true }) } });
+  assert.equal(mock.supports("ui.openChromeSetup"), true);
+  assert.deepEqual(await mock.ui.openChromeSetup(), { ok: true });
+  mock.mock.setContext({ surface: "panel" });
+  assert.equal(mock.supports("ui.openChromeSetup"), false);
+  await assert.rejects(mock.ui.openChromeSetup(), /unavailable/);
+  mock.mock.setContext({ surface: "page" });
+  assert.equal(mock.supports("ui.openChromeSetup"), true);
+  assert.deepEqual(await mock.ui.openChromeSetup(), { ok: true });
+  mock.mock.setContext({ phone: true, connected: true });
+  assert.equal(mock.supports("ui.openChromeSetup"), false);
+});
+
 test("paired mock keeps camera, editing and export permissions separate", async () => {
   const calls = [];
   const mock = createMockCove({

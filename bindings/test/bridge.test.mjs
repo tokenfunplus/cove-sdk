@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../bridge.js", import.meta.url), "utf8");
 function fixture(cove) {
-  const environment = { cove, setTimeout, clearTimeout, atob };
+  const environment = { cove, setTimeout, clearTimeout, atob, performance: { now: () => Date.now() } };
   vm.runInNewContext(source, environment, { codeGeneration: { strings: false, wasm: false } });
   const bridge = environment.CoveBridge;
   function call(method, args) {
@@ -148,6 +148,54 @@ test("context changes unsubscribe and concurrent action responses use separate t
   bridge.respond(events[0][1], '{"text":"first"}');
   assert.equal((await a).text, "first");
   assert.equal((await b).text, "second");
+});
+
+test("action cleanup pauses across host reviews and resumes with the remaining time", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  let action;
+  const image = Promise.withResolvers();
+  const save = Promise.withResolvers();
+  const imageStarted = Promise.withResolvers();
+  const saveStarted = Promise.withResolvers();
+  const { bridge, call } = fixture({
+    ready: Promise.resolve(),
+    actions: { register: (_, handler) => (action = handler) },
+    images: {
+      generate: () => {
+        imageStarted.resolve();
+        return image.promise;
+      },
+    },
+    files: {
+      save: () => {
+        saveStarted.resolve();
+        return save.promise;
+      },
+    },
+  });
+  const replies = [];
+  bridge.registerAction("review", (_, complete) => replies.push(complete));
+  const result = action({});
+  const abandoned = action({});
+  const timeout = assert.rejects(abandoned, { code: "timeout" });
+  t.mock.timers.tick(10_000);
+  const generating = call("images.generate", "[{}]");
+  await imageStarted.promise;
+  t.mock.timers.tick(599_000);
+  const duringReview = action({});
+  image.resolve({ ok: true });
+  await generating;
+  const saving = call("files.save", "[{}]");
+  await saveStarted.promise;
+  t.mock.timers.tick(599_000);
+  save.reject(new Error("Cancelled"));
+  assert.equal((await saving).error, "Cancelled");
+  replies[0]('"done"');
+  assert.equal(await result, "done");
+  t.mock.timers.tick(170_000);
+  await timeout;
+  replies[2]('"also done"');
+  assert.equal(await duringReview, "also done");
 });
 
 test("async calls discard old results and stale timers cannot start new work", async () => {
