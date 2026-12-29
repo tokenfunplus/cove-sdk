@@ -16,6 +16,7 @@ let package = Package(name: "App", targets: [
                 "-Xlinker", "--export=cove_alloc",
                 "-Xlinker", "--export=cove_run",
                 "-Xlinker", "--export=cove_done",
+                "-Xlinker", "--export=cove_event",
                 "-Xlinker", "--strip-all",
             ])
         ]

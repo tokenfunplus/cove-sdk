@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "./compile.mjs";
+import { conformance, prepare, stubSource } from "./conformance.mjs";
 
 const bindings = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(new URL("../../js/package.json", import.meta.url));
@@ -126,6 +127,9 @@ async function exercise(browser, language, web) {
       );
     }
     assert.deepEqual(await page.evaluate(() => window.calls), expected);
+    assets.set("/cove-sdk.js", stubSource);
+    await page.reload();
+    await conformance(language, frame, run);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
@@ -146,7 +150,7 @@ try {
     await mkdir(project);
     await mkdir(web);
     await cp(join(source, "bridge.js"), join(web, "bridge.js"));
-    await compile(language, project, web, source);
+    await compile(language, project, web, source, prepare);
     await rm(project, { recursive: true, force: true });
   }
   const browser = await chromium.launch({ executablePath: process.env.COVE_BROWSER_BIN, headless: true });

@@ -1,7 +1,11 @@
-// The language bindings share the host SDK's permission and review lifecycle.
+// All language SDKs call the page's existing host API. No transport or permissions are duplicated.
 (() => {
   "use strict";
-  let register, failStartup, pending, callbackRun, terminal;
+  let register, failStartup, pending, callbackRun, terminal, receiveEvent;
+  let sequence = 0;
+  const nextId = () => (sequence = (sequence % 0x7fffffff) + 1);
+  const subscriptions = new Map();
+  const replies = new Map();
   const registered = new Promise((resolve, reject) => {
     register = resolve;
     failStartup = reject;
@@ -9,20 +13,11 @@
   const ready = Promise.all([cove.ready, registered]).then(([, handler]) => handler);
 
   function failure(message, code) {
-    return Object.assign(new Error(message), { code });
+    return Object.assign(new Error(message || "App callback failed."), { code });
   }
 
-  // Callbacks, live sessions and binary audio need a page adapter. Serializing
-  // an ArrayBuffer as JSON would silently drop the entire audio payload.
-  const needsAdapter = new Set([
-    "actions.register",
-    "ui.onContextChange",
-    "browser.requestSession",
-    "audio.open",
-    "audio.save",
-  ]);
   function lookup(method) {
-    if (typeof method !== "string" || needsAdapter.has(method)) return;
+    if (typeof method !== "string") return;
     const parts = method.split(".");
     if (parts.length !== 2 && !(parts.length === 3 && method.startsWith("browser.tabs."))) return;
     let owner = cove;
@@ -34,18 +29,121 @@
     if (owner && Object.hasOwn(owner, key) && typeof owner[key] === "function") return owner[key].bind(owner);
   }
 
-  async function invoke(method, argsJSON) {
+  // JSON has no binary type. Keep all bytes, including zero, and rebuild the exact
+  // buffer type required by the host. Go also encodes []byte as Base64.
+  function bytes(value) {
+    if (typeof value === "string") {
+      try {
+        if (Uint8Array.fromBase64) return Uint8Array.fromBase64(value);
+        const binary = atob(value);
+        const data = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) data[i] = binary.charCodeAt(i);
+        return data;
+      } catch {}
+    }
+    if (Array.isArray(value) && value.every(n => Number.isInteger(n) && n >= 0 && n <= 255))
+      return Uint8Array.from(value);
+    throw failure("Expected an array of bytes or Base64.", "invalid_arguments");
+  }
+
+  function onContextChange(handler, id = nextId()) {
+    if (subscriptions.has(id) || typeof handler !== "function")
+      throw failure("Invalid context listener.", "invalid_arguments");
+    const stop = cove.ui.onContextChange(context => handler(JSON.stringify(context)));
+    subscriptions.set(id, stop);
+    return id;
+  }
+
+  function offContextChange(id) {
+    const stop = subscriptions.get(id);
+    if (!stop) return;
+    subscriptions.delete(id);
+    stop();
+  }
+
+  function respond(id, result, error, code) {
+    const reply = replies.get(id);
+    if (!reply) return;
+    replies.delete(id);
+    clearTimeout(reply.timer);
+    if (error || code) return reply.reject(failure(error, code || "callback_failed"));
+    try {
+      reply.resolve(JSON.parse(result));
+    } catch {
+      reply.reject(failure("Expected a JSON action result.", "invalid_result"));
+    }
+  }
+
+  function registerAction(name, handler) {
+    if (typeof handler !== "function") throw failure("Expected an action handler.", "invalid_arguments");
+    cove.actions.register(
+      name,
+      (input, reviewed) =>
+        new Promise((resolve, reject) => {
+          if (terminal) return reject(terminal);
+          const id = nextId();
+          const complete = (result, error, code) => respond(id, result, error, code);
+          const timer = setTimeout(() => complete("", "Action timed out.", "timeout"), 180000);
+          replies.set(id, { resolve, reject, timer });
+          const fail = error => complete("", error?.message, error?.code || "callback_failed");
+          try {
+            Promise.resolve(handler(JSON.stringify([input, reviewed ?? null]), complete, id)).catch(fail);
+          } catch (error) {
+            fail(error);
+          }
+        }),
+    );
+  }
+
+  // WebAssembly listeners and invocations have independent identifiers. A single
+  // listener can receive another action before the first response is ready.
+  function subscribe(method, args) {
+    if (method === "ui.offContextChange") {
+      if (!subscriptions.has(args[0])) throw failure("Unknown context listener.", "invalid_arguments");
+      return offContextChange(args[0]);
+    }
+    const id = method === "actions.register" ? args[1] : args[0];
+    if (!receiveEvent || !Number.isInteger(id) || id <= 0)
+      throw failure("Register a language listener first.", "invalid_arguments");
+    if (method === "ui.onContextChange")
+      return onContextChange(context => receiveEvent(id, 0, "[" + context + "]"), id);
+    return registerAction(args[0], (json, _, invocation) => receiveEvent(id, invocation, json));
+  }
+
+  const events = new Set(["ui.onContextChange", "ui.offContextChange", "actions.register"]);
+  async function invoke(method, argsJSON, run) {
     await cove.ready;
+    if (terminal) throw terminal;
+    if (run && run !== pending) throw failure("Run ended.", "cancelled");
     const args = JSON.parse(argsJSON);
     if (!Array.isArray(args)) throw failure("Expected an array of SDK arguments.", "invalid_arguments");
     if (method === "supports") return Boolean(lookup(args[0]) && cove.supports(args[0]));
+    if (method === "version" || method === "sdkVersion") return cove[method];
+    if (method === "actions.thumbnailLimits") return cove.actions.thumbnailLimits;
+    if (method === "ui.offContextChange") return subscribe(method, args);
     const fn = lookup(method);
     if (!fn) throw failure("Unknown or unsupported Cove SDK method.", "unsupported");
-    return fn(...args);
+    if (events.has(method)) return subscribe(method, args);
+    const options = args[0];
+    if (method === "audio.save" && options) options.bytes = bytes(options.bytes).buffer;
+    if (method === "camera.capture" && options) {
+      if (options.backdrop !== undefined)
+        options.backdrop = new Uint8ClampedArray(bytes(options.backdrop).buffer);
+      if (options.reference?.pixels !== undefined)
+        options.reference.pixels = new Uint8ClampedArray(bytes(options.reference.pixels).buffer);
+    }
+    // A JSON null in an omitted optional slot must not become a camera option.
+    if (options === null && /^(camera\.capture|images\.extractText|speech\.record|local\.)/.test(method))
+      args[0] = undefined;
+    if (method === "chat.updateReply" && args[1] === null) args[1] = undefined;
+    if ((method === "sql.query" || method === "sql.execute") && args[1] === null) args[1] = [];
+    const value = await fn(...args);
+    if (method === "audio.open" && value) return { ...value, bytes: Array.from(new Uint8Array(value.bytes)) };
+    // The SDK exposes equivalent id-based pick/extend/locate/close methods.
+    if (method === "browser.requestSession" && value) return { id: value.id, domain: value.domain };
+    return value;
   }
 
-  // Object identity is a per-run token. Never settle a newer request from a
-  // delayed callback, including a rejection after a previous run completed.
   function settle(run, value, error) {
     if (!run || run !== pending) return;
     pending = undefined;
@@ -57,19 +155,20 @@
     terminal ??= failure(message || "Reopen this app to restart it.", "runtime_exited");
     failStartup(terminal);
     settle(pending, "", terminal);
+    for (const id of replies.keys()) respond(id, "", terminal.message, terminal.code);
+    for (const id of subscriptions.keys()) offContextChange(id);
   }
 
-  function finish(resultJSON, errorText, code) {
-    const run = callbackRun;
-    // Outside synchronous dispatch there is no reliable way to identify the
-    // caller. An async handler must use the closure supplied by onRun.
+  function finish(resultJSON, errorText, code, runId) {
+    if (runId !== undefined && runId !== pending?.id) return;
+    const run = runId ? pending : callbackRun;
     if (!run && pending) throw failure("Use the run completion callback after awaiting.", "callback_failed");
-    if (!run && errorText) failStartup(failure(errorText, code || "startup_failed"));
+    if (!run && (errorText || code)) failStartup(failure(errorText, code || "startup_failed"));
     else
       settle(
         run,
         resultJSON,
-        errorText && failure(errorText, code || callbackRun?.errorCode || "request_failed"),
+        (errorText || code) && failure(errorText, code || run?.errorCode || "request_failed"),
       );
   }
 
@@ -93,6 +192,13 @@
     ready,
     finish,
     fatal,
+    registerAction,
+    onContextChange,
+    offContextChange,
+    respond,
+    onEvent(handler) {
+      receiveEvent = handler;
+    },
     onRun(handler) {
       if (typeof handler !== "function") throw new Error("Expected a run handler.");
       register(handler);
@@ -102,28 +208,39 @@
       if (terminal) throw terminal;
       if (pending) throw failure("A run is already in progress.", "busy");
       return new Promise((resolve, reject) => {
-        const run = (pending = { resolve, reject });
-        // Carry the run identity across awaits in custom JS and async bindings.
-        void dispatch(run, handler, input, (json, error, code) =>
-          settle(run, json, error && failure(error, code || "request_failed")),
+        const run = (pending = { resolve, reject, id: nextId() });
+        void dispatch(
+          run,
+          handler,
+          input,
+          (json, error, code) =>
+            settle(run, json, (error || code) && failure(error, code || "request_failed")),
+          run.id,
         );
       });
     },
-    async call(method, argsJSON, done, discard) {
-      const run = callbackRun;
+    async call(method, argsJSON, done, discard, runId) {
+      // An explicit token also covers calls scheduled after an await/timer.
+      // Zero denotes a page-lifetime operation (e.g. an action handler).
+      const unscoped = runId === 0 || events.has(method);
+      const run = unscoped ? undefined : (callbackRun ?? pending);
+      const stale = () =>
+        !unscoped && ((runId !== undefined && runId !== pending?.id) || (run && run !== pending));
       let json = "",
         message = "",
         code = "";
       try {
-        if (terminal) throw terminal;
-        json = JSON.stringify((await invoke(method, argsJSON)) ?? null);
+        if (!stale()) json = JSON.stringify((await invoke(method, argsJSON, run)) ?? null);
       } catch (error) {
         message = error?.message || "Cove request failed.";
-        code = error?.code || (error instanceof SyntaxError ? "invalid_arguments" : "request_failed");
+        code =
+          typeof error?.code === "string" && error.code
+            ? error.code
+            : error instanceof SyntaxError
+              ? "invalid_arguments"
+              : "request_failed";
       }
-      if (run && run !== pending) {
-        // Native bindings hold the callback until either delivery or discard.
-        // A stale reply must release it without running application code.
+      if (stale()) {
         if (discard) await dispatch(run, discard);
         return;
       }
@@ -133,10 +250,7 @@
     async wasm(name) {
       if (name !== "app.wasm") throw new Error("Expected a packaged app.wasm module.");
       const { default: encoded } = await import(new URL("./app.wasm?cove-bytes", document.baseURI).href);
-      const binary = atob(encoded);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
-      return bytes;
+      return bytes(encoded);
     },
   });
 })();

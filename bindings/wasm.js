@@ -4,14 +4,17 @@
   const bridge = globalThis.CoveBridge;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true });
-  let app;
+  let app,
+    activeRun = 0;
   const view = (ptr, length) => new Uint8Array(app.memory.buffer, ptr >>> 0, length);
   const read = (ptr, length) => decoder.decode(view(ptr, length));
 
   // The guest consumes and frees each input. Allocation can grow memory and
   // invalidate earlier views, so always acquire the view after allocating.
-  function deliver(entry, text, ...args) {
+  function deliver(runId, entry, text, ...args) {
+    const previous = activeRun;
     try {
+      activeRun = runId;
       const bytes = encoder.encode(text);
       const ptr = app.cove_alloc(bytes.length);
       view(ptr, bytes.length).set(bytes);
@@ -19,12 +22,20 @@
     } catch (error) {
       // A trap may leave the module's stack and pending callbacks unusable.
       bridge.fatal(error.message || "The WebAssembly app failed.");
+    } finally {
+      activeRun = previous;
     }
+  }
+
+  function reply(ptr, length, ok, codeLength) {
+    if (ok) return [read(ptr, length), "", ""];
+    const message = read(ptr + codeLength, length - codeLength);
+    return ["", message || "App request failed.", codeLength ? read(ptr, codeLength) : ""];
   }
 
   const { instance } = await WebAssembly.instantiate(await bridge.wasm("app.wasm"), {
     cove: {
-      call(method, methodLength, args, argsLength, id) {
+      call(method, methodLength, args, argsLength, id, runId = activeRun) {
         bridge.call(
           read(method, methodLength),
           read(args, argsLength),
@@ -32,6 +43,7 @@
             // A single guest allocation carries both the code and the message.
             const prefix = error ? code : "";
             deliver(
+              runId,
               app.cove_done,
               prefix + (error || result),
               id,
@@ -39,12 +51,15 @@
               prefix ? encoder.encode(prefix).length : 0,
             );
           },
-          () => deliver(app.cove_done, "", id, -1, 0),
-        ); // Drop the guest callback without invoking it.
+          () => deliver(runId, app.cove_done, "", id, -1, 0),
+          runId,
+        );
       },
-      finish(ptr, length, ok, codeLength = 0) {
-        const text = read(ptr + codeLength, length - codeLength);
-        bridge.finish(ok ? text : "", ok ? "" : text, codeLength ? read(ptr, codeLength) : "");
+      finish(ptr, length, ok, codeLength = 0, runId = activeRun) {
+        bridge.finish(...reply(ptr, length, ok, codeLength), runId);
+      },
+      respond(invocationId, ptr, length, ok, codeLength) {
+        bridge.respond(invocationId, ...reply(ptr, length, ok, codeLength));
       },
     },
     // Embedded Swift uses random_get for standard library initialization.
@@ -66,5 +81,8 @@
   });
   app = instance.exports;
   app._initialize?.();
-  bridge.onRun(input => deliver(app.cove_run, input));
+  bridge.onEvent((listenerId, invocationId, json) =>
+    deliver(0, app.cove_event, json, listenerId, invocationId),
+  );
+  bridge.onRun((input, _, runId) => deliver(runId, app.cove_run, input, runId));
 })().catch(error => globalThis.CoveBridge.fatal(error.message || "The WebAssembly app failed."));

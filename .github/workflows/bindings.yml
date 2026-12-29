@@ -72,6 +72,20 @@ jobs:
           export COVE_BROWSER_BIN="$(command -v google-chrome || command -v chromium)"
           make test-compiled
           (cd bindings/dist && sha256sum --strict --check SHA256SUMS)
+      - name: Check out the matching Cove contract and test fixtures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tokenfunplus/cove
+          ref: c270656d2303b942c3ad10b1adad7e685afd38d5
+          path: .cove-reference
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            apps/web/src/lib
+            services/local-service/internal/appruntime
+            services/local-service/internal/phoneweb/assets
+      - name: Verify the generated JS SDK against Cove
+        run: node js/scripts/compare-host.mjs .cove-reference HEAD
       - name: Save tested SDKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

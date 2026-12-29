@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../bridge.js", import.meta.url), "utf8");
 function fixture(cove) {
-  const environment = { cove };
+  const environment = { cove, setTimeout, clearTimeout, atob };
   vm.runInNewContext(source, environment, { codeGeneration: { strings: false, wasm: false } });
   const bridge = environment.CoveBridge;
   function call(method, args) {
@@ -49,43 +49,149 @@ test("language calls wait for the host, preserve arguments and forward SDK error
   assert.deepEqual(await call("files.open", "[]"), { json: "null", error: "" });
 });
 
-test("the language adapter only invokes JSON-compatible public SDK methods", async () => {
+test("the language adapter rejects unknown methods and unregistered listeners", async () => {
   const { call } = fixture({
     ready: Promise.resolve(),
     sql: Object.create({ query: () => "inherited" }),
     ui: { onContextChange: () => "callback" },
     actions: { register: () => "callback" },
   });
-  for (const method of [
-    "constructor.call",
-    "sql.query",
-    "ui.onContextChange",
-    "actions.register",
-    "sql.missing",
-    "ui.toString",
-  ]) {
+  for (const method of ["constructor.call", "sql.query", "sql.missing", "ui.toString"]) {
     assert.match((await call(method, "[]")).error, /unsupported/);
   }
+  for (const method of ["ui.onContextChange", "actions.register"])
+    assert.match((await call(method, "[]")).error, /listener/);
   assert.match((await call("supports", "{}")).error, /array/);
   assert.ok((await call("sql.query", "{")).error);
 });
 
-test("binary audio needs a page adapter even when the host advertises it", async () => {
-  let requests = 0;
-  const audio = {
-    open() {
-      requests++;
+test("audio and camera preserve binary values and reject malformed byte arrays", async () => {
+  const { call } = fixture({
+    ready: Promise.resolve(),
+    supports: () => true,
+    audio: {
+      open: () => ({ name: "file", bytes: new Uint8Array([0, 128, 255]).buffer }),
+      save: ({ bytes }) => ({
+        bytes: [...new Uint8Array(bytes)],
+        type: Object.prototype.toString.call(bytes),
+      }),
     },
-    save() {
-      requests++;
+    camera: {
+      capture: ({ backdrop, reference }) => [
+        backdrop.constructor.name,
+        ...backdrop,
+        reference.pixels.constructor.name,
+        ...reference.pixels,
+      ],
     },
-  };
-  const { call } = fixture({ ready: Promise.resolve(), supports: () => true, audio });
-  for (const method of ["audio.open", "audio.save"]) {
-    assert.equal((await call("supports", JSON.stringify([method]))).json, "false");
-    assert.match((await call(method, "[]")).error, /unsupported/);
+  });
+  const audio = await call("audio.open", "[]");
+  assert.deepEqual(JSON.parse(audio.json), { name: "file", bytes: [0, 128, 255] });
+  for (const bytes of [[0, 128, 255], "AID/"]) {
+    const restored = await call("audio.save", JSON.stringify([{ bytes }]));
+    assert.deepEqual(JSON.parse(restored.json), { type: "[object ArrayBuffer]", bytes: [0, 128, 255] });
   }
-  assert.equal(requests, 0);
+  assert.match((await call("audio.save", '[{"bytes":[256]}]')).error, /bytes/);
+  assert.deepEqual(
+    JSON.parse((await call("camera.capture", '[{"backdrop":[0,127],"reference":{"pixels":[1,255]}}]')).json),
+    ["Uint8ClampedArray", 0, 127, "Uint8ClampedArray", 1, 255],
+  );
+});
+
+test("session results retain the id for subsequent browser calls", async () => {
+  const { call } = fixture({
+    ready: Promise.resolve(),
+    browser: { requestSession: () => ({ id: "s", domain: "cove.test", pick() {} }), pick: id => id },
+  });
+  assert.deepEqual(JSON.parse((await call("browser.requestSession", '[{"purpose":"read"}]')).json), {
+    id: "s",
+    domain: "cove.test",
+  });
+  assert.equal((await call("browser.pick", '["s"]')).json, '"s"');
+});
+
+test("context changes unsubscribe and concurrent action responses use separate tokens", async () => {
+  let action,
+    notify,
+    stops = 0;
+  const { bridge, call } = fixture({
+    ready: Promise.resolve(),
+    actions: {
+      register(name, fn) {
+        assert.equal(name, "test");
+        action = fn;
+      },
+    },
+    ui: {
+      onContextChange(fn) {
+        notify = fn;
+        fn({ width: 1 });
+        return () => stops++;
+      },
+    },
+  });
+  const events = [];
+  bridge.onEvent((listener, id, args) => events.push([listener, id, JSON.parse(args)]));
+  await call("ui.onContextChange", "[1]");
+  notify({ width: 2 });
+  await call("ui.offContextChange", "[1]");
+  assert.equal(stops, 1);
+  assert.deepEqual(events.splice(0), [
+    [1, 0, [{ width: 1 }]],
+    [1, 0, [{ width: 2 }]],
+  ]);
+  await call("actions.register", '["test",2]');
+  const a = action({ input: 1 }),
+    b = action({ input: 2 }, { id: "view" });
+  assert.deepEqual(events[1][2], [{ input: 2 }, { id: "view" }]);
+  bridge.respond(events[1][1], '{"text":"second"}');
+  bridge.respond(events[0][1], '{"text":"first"}');
+  assert.equal((await a).text, "first");
+  assert.equal((await b).text, "second");
+});
+
+test("async calls discard old results and stale timers cannot start new work", async () => {
+  const late = Promise.withResolvers(),
+    started = Promise.withResolvers();
+  let runId,
+    executions = 0,
+    delivered = 0,
+    discarded = 0;
+  const { bridge } = fixture({
+    ready: Promise.resolve(),
+    sql: {
+      query() {
+        executions++;
+        started.resolve();
+        return late.promise;
+      },
+    },
+  });
+  let request;
+  const ask = id =>
+    bridge.call(
+      "sql.query",
+      "[]",
+      () => delivered++,
+      () => discarded++,
+      id,
+    );
+  bridge.onRun(async (text, complete, id) => {
+    if (text === "first") {
+      runId = id;
+      await Promise.resolve();
+      request = ask();
+      await started.promise;
+    } else if (text === "next") await ask(runId);
+    else return complete("", "", "callback_failed");
+    complete("true");
+  });
+  await bridge.run("first");
+  await bridge.run("next");
+  late.resolve([]);
+  await request;
+  assert.deepEqual([executions, delivered, discarded], [1, 0, 2]);
+  await assert.rejects(bridge.run("empty"), { code: "callback_failed" });
 });
 
 test("runs cannot overlap and errors leave the next run usable", async () => {
@@ -246,7 +352,7 @@ test("host codes survive JSON callbacks and supports includes only callable meth
       },
     },
   });
-  assert.equal((await call("supports", '["ui.onContextChange"]')).json, "false");
+  assert.equal((await call("supports", '["ui.onContextChange"]')).json, "true");
   assert.equal((await call("supports", '["browser.tabs.list"]')).json, "true");
   assert.equal((await call("browser.tabs.list", "[]")).json, "[1]");
   bridge.onRun(() => bridge.call("ai.generate", "[]", bridge.finish));

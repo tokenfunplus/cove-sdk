@@ -1,6 +1,6 @@
 .PHONY: check install build test test-host release test-preview test-starter
 
-check: test-bindings
+check: check-bindings test-bindings
 	cd js && pnpm check
 
 install:
@@ -24,7 +24,14 @@ test-preview: release
 test-starter: release
 	node --test create-cove-app/test.mjs
 
-.PHONY: package-bindings test-bindings test-compiled
+.PHONY: package-bindings generate-bindings check-bindings test-bindings test-compiled
+
+generate-bindings:
+	node bindings/generate.mjs
+
+check-bindings:
+	node bindings/generate.mjs --check
+	js/node_modules/.bin/prettier --check "bindings/**/*.{js,mjs}"
 
 package-bindings:
 	node bindings/package.mjs
@@ -32,5 +39,5 @@ package-bindings:
 test-bindings:
 	node --test bindings/test/*.test.mjs
 
-test-compiled: build package-bindings test-bindings
+test-compiled: build package-bindings check-bindings test-bindings
 	node bindings/test/compiled.mjs $(LANGUAGES)

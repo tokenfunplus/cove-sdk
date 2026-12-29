@@ -7,9 +7,14 @@ const bindings = fileURLToPath(new URL("../", import.meta.url));
 const fixtures = join(bindings, "test", "fixtures");
 
 // Keep compilers and intermediate files in a disposable directory. Serve only webRoot.
-export async function compile(language, workingDirectory, webRoot, sdkRoot) {
+export async function compile(language, workingDirectory, webRoot, sdkRoot, prepare) {
   const source = sdkRoot ?? join(bindings, language);
-  const fixture = (name, dest = name) => cp(join(fixtures, name), join(workingDirectory, dest));
+  const fixture = async (name, dest = name) => {
+    const target = join(workingDirectory, dest);
+    await cp(join(fixtures, name), target);
+    if (prepare && /^(main|app|App)\./.test(name))
+      await writeFile(target, prepare(language, await readFile(target, "utf8")));
+  };
   const binding = (name, dest = name) => cp(join(source, name), join(workingDirectory, dest));
   const run = (tool, args, env = process.env) =>
     execFileSync(tool, args, {
