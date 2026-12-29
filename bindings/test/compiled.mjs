@@ -16,9 +16,8 @@ const sdk = await readFile(new URL("../../js/dist/host/cove-sdk.js", import.meta
 const languages = ["java", "kotlin", "go", "swift", "python", "rust", "dart"];
 const selected = process.argv.length > 2 ? process.argv.slice(2) : languages;
 for (const language of selected) assert.ok(languages.includes(language), "Unknown SDK: " + language);
-const browser = await chromium.launch({ executablePath: process.env.COVE_BROWSER_BIN, headless: true });
 
-async function exercise(language, web) {
+async function exercise(browser, language, web) {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -133,26 +132,32 @@ async function exercise(language, web) {
   }
 }
 
+// Finish the synchronous compiler work before opening the browser so it
+// stays responsive and only runs for the duration of the actual checks.
+const temp = await mkdtemp(join(tmpdir(), "cove-binding-"));
 try {
   for (const language of selected) {
-    const temp = await mkdtemp(join(tmpdir(), "cove-binding-"));
-    try {
-      console.log("Testing", language);
-      const name = "cove-sdk-" + language;
-      execFileSync("tar", ["-xzf", join(bindings, "dist", name + ".tgz"), "-C", temp]);
-      const project = join(temp, "project"),
-        web = join(temp, "web"),
-        source = join(temp, name);
-      await mkdir(project);
-      await mkdir(web);
-      await cp(join(source, "bridge.js"), join(web, "bridge.js"));
-      await compile(language, project, web, source);
-      await exercise(language, web);
+    console.log("Compiling", language);
+    const name = "cove-sdk-" + language;
+    execFileSync("tar", ["-xzf", join(bindings, "dist", name + ".tgz"), "-C", temp]);
+    const project = join(temp, language + "-project");
+    const web = join(temp, language);
+    const source = join(temp, name);
+    await mkdir(project);
+    await mkdir(web);
+    await cp(join(source, "bridge.js"), join(web, "bridge.js"));
+    await compile(language, project, web, source);
+    await rm(project, { recursive: true, force: true });
+  }
+  const browser = await chromium.launch({ executablePath: process.env.COVE_BROWSER_BIN, headless: true });
+  try {
+    for (const language of selected) {
+      await exercise(browser, language, join(temp, language));
       console.log("PASS", language, "compiled SDK, SQL, model denial and retry");
-    } finally {
-      await rm(temp, { recursive: true, force: true });
     }
+  } finally {
+    await browser.close();
   }
 } finally {
-  await browser.close();
+  await rm(temp, { recursive: true, force: true });
 }
