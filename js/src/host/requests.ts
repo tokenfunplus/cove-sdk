@@ -48,7 +48,11 @@ export function createRequests(send: Send, documentId: string, phone: boolean, c
     const ms = phone && pairedStorage ? 50_000 : timeout;
     return new Promise<Reply<N>>((resolve, reject) => {
       const timer = setTimeout(() => {
-        take(id)?.reject(new Error("Request interrupted. Inspect saved data before retrying."));
+        take(id)?.reject(
+          Object.assign(new Error("Request interrupted. Inspect saved data before retrying."), {
+            code: "timeout",
+          }),
+        );
       }, ms);
       pending.set(id, {
         resolve: value => resolve(value as Reply<N>),
@@ -76,7 +80,12 @@ export function createRequests(send: Send, documentId: string, phone: boolean, c
 
   function cancelDocument() {
     for (const [id, request] of pending) {
-      if (request.bound) take(id)?.reject(new Error("App document closed; the host request was cancelled."));
+      if (request.bound)
+        take(id)?.reject(
+          Object.assign(new Error("App document closed; the host request was cancelled."), {
+            code: "cancelled",
+          }),
+        );
     }
   }
 

@@ -117,7 +117,7 @@ test("SQL request envelopes, parallel responses, error codes and timeouts preser
   const [timer] = h.timers;
   assert.equal(timer.ms, 10000);
   timer.expire();
-  await assert.rejects(write, /interrupted/);
+  await assert.rejects(write, { message: /interrupted/, code: "timeout" });
   h.retry();
   assert.equal(h.messages.filter(m => m.params?.statement?.sql === "DELETE FROM t").length, 1);
 });
@@ -129,7 +129,7 @@ test("failed sends release pending slots, and closing a page rejects every outst
   const pending = Array.from({ length: 32 }, () => h.sdk.files.open());
   await assert.rejects(h.sdk.files.open(), /Too many/);
   h.events.pagehide({ persisted: false });
-  await Promise.all(pending.map(p => assert.rejects(p, /cancelled/)));
+  await Promise.all(pending.map(p => assert.rejects(p, { message: /cancelled/, code: "cancelled" })));
   assert.equal(h.timers.size, 0);
 });
 

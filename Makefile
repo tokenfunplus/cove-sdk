@@ -1,6 +1,6 @@
 .PHONY: check install build test test-host release test-preview test-starter
 
-check:
+check: test-bindings
 	cd js && pnpm check
 
 install:
@@ -23,3 +23,14 @@ test-preview: release
 
 test-starter: release
 	node --test create-cove-app/test.mjs
+
+.PHONY: package-bindings test-bindings test-compiled
+
+package-bindings:
+	node bindings/package.mjs
+
+test-bindings:
+	node --test bindings/test/*.test.mjs
+
+test-compiled: build package-bindings test-bindings
+	node bindings/test/compiled.mjs $(LANGUAGES)
