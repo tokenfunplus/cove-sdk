@@ -25,6 +25,7 @@ export function createPhotoLibrary(rpc: Rpc, context: Context, phone: boolean): 
   }
 
   return Object.freeze<Library>({
+    supportsExport: context.supportsExport,
     async usage() {
       requireAccess("usage");
       return rpc("media.usage");

@@ -46,3 +46,26 @@ await mock.sql.execute("INSERT INTO t VALUES (?)", [{}]);
 createMockCove({ handlers: { "ai.generate": () => 12 } });
 // @ts-expect-error Unknown handlers are not accepted.
 createMockCove({ handlers: { "fake.method": () => false } });
+
+const tabMethod: CoveMethod = "browser.tabs.list";
+const desktop = createMockCove({
+  context: { surface: "panel", suggestedText: { origin: "answer", text: "chapter", placement: "chat" } },
+  handlers: {
+    "browser.tabs.list": () => ({ ok: false, cancelled: true }),
+    "browser.tabs.prepare": ({ token }) => ({ ok: true, approval: token }),
+    "chat.updateReply": text => ({ ok: true, selectionId: text }),
+    "audio.open": () => null,
+  },
+});
+if (desktop.supports(tabMethod)) {
+  const selection = await desktop.browser.tabs.list();
+  if (selection.ok)
+    await desktop.browser.tabs.prepare({ token: selection.token, action: "pull", ids: selection.selected });
+}
+const supported: boolean = desktop.media.supportsExport("video/mp4");
+const publication = await desktop.chat.updateReply("chapter", "chapter", { editable: true });
+await desktop.mock.invoke("chat.edit", { text: "revised" }, publication.selectionId);
+// @ts-expect-error A tab namespace is not a callable SDK method.
+const namespace: CoveMethod = "browser.tabs";
+// @ts-expect-error Audio export requires binary data.
+await desktop.audio.save({ name: "audio.wav", bytes: "data:audio/wav;base64" });

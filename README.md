@@ -9,7 +9,7 @@ drafts. The host owns permissions, model selection and storage.
 | [create-cove-app](create-cove-app/README.md) | Create a project, run a browser mock and pack a Mini App |
 | [JavaScript quick start](js/README.md) | An ESM package with TypeScript declarations and a standalone mock |
 | [Language SDKs](bindings/README.md) | Source bindings for Java, Kotlin, Go, Swift, Python, Rust and Dart Mini Apps |
-| [API reference](js/API.md) | Signatures, grants and return types for 65 methods in 14 groups |
+| [API reference](js/API.md) | Signatures, grants and return types for 72 methods in 15 groups |
 | [Brief](examples/js/brief) | A working Mini App that summarizes notes locally and adds reviewed text to Chat |
 | [Translator](examples/js/translator) | A minimal local AI example with language selection, cancellation and an offline sample |
 | [Release guide](RELEASING.md) | Versioning, verification and the Cove integration procedure |
@@ -94,8 +94,8 @@ model if local generation is unavailable.
 
 The package version tracks the developer bindings. `cove.sdkVersion` reports
 the host API and `cove.version` reports the Cove release. Cove 0.1.0-beta.27
-ships SDK 1.22. The development runtime targets SDK 1.23, including the local
-processing tools. Test individual methods with `cove.supports` after startup.
+ships SDK 1.22. The development runtime targets SDK `1.26.0-dev`, including
+audio files, browser tabs and reviewed reply edits. Test individual methods with `cove.supports` after startup.
 A paired phone, an inline view and a desktop panel can expose different methods.
 
 [MIT license](LICENSE)

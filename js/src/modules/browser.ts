@@ -3,6 +3,11 @@ import type { Rpc } from "../host/requests.js";
 
 export function createBrowser(rpc: Rpc) {
   const browser: CoveSDK["browser"] = {
+    tabs: Object.freeze<CoveSDK["browser"]["tabs"]>({
+      list: () => rpc("browser.tabs.list"),
+      prepare: options => rpc("browser.tabs.prepare", options),
+      commit: options => rpc("browser.tabs.commit", options),
+    }),
     async requestSession(options) {
       const session = await rpc("browser.requestSession", options);
       if (!session) return null;

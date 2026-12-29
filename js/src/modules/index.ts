@@ -44,6 +44,10 @@ export function createModules(rpc: Rpc, context: Context, phone: boolean) {
       generateLocal: prompt => rpc("ai.generateLocal", { prompt }),
       cancel: () => rpc("ai.cancel"),
     }),
-    chat: Object.freeze<CoveSDK["chat"]>({ addToDraft: text => rpc("chat.addToDraft", { text }) }),
+    chat: Object.freeze<CoveSDK["chat"]>({
+      addToDraft: text => rpc("chat.addToDraft", { text }),
+      updateReply: (text, label, options) =>
+        rpc("chat.updateReply", { text, label, editable: options?.editable }),
+    }),
   };
 }

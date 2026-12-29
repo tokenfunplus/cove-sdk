@@ -111,7 +111,11 @@ console.log(await sdk.ai.generateLocal("sample notes"));
 sdk.mock.setContext({ surface: "inline", width: 360 });
 ```
 
-Use `sdk.mock.invoke(name, input)` to exercise a registered action. The mock
-does not enforce user grants, run real inference or persist state. Exercise
+Use `sdk.mock.invoke(name, input)` to exercise a registered action. To test
+reviewed edits, supply a `chat.updateReply` handler, set the surface to
+`panel` and include `placement: "chat"` in `context.suggestedText`. Pass
+the latest reply's `selectionId` to `sdk.mock.invoke("chat.edit", input, selectionId)`.
+
+The mock does not enforce user grants, run real inference or persist state. Exercise
 those behaviors inside Cove. See the [API reference](API.md) for method
 signatures and data types.

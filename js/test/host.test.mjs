@@ -28,6 +28,8 @@ function host({ phone = false } = {}) {
     parent,
     document,
     MessagePort,
+    TextEncoder,
+    ArrayBuffer,
     crypto: { randomUUID },
     addEventListener(name, listener) {
       events[name] = listener;
@@ -57,14 +59,14 @@ function host({ phone = false } = {}) {
   return { sdk: window.cove, documentId, timers, messages, events, send, retry: () => tick?.() };
 }
 
-function methods(api) {
+function methods(api, prefix = "") {
   return Object.entries(api)
     .flatMap(([group, entries]) =>
-      typeof entries === "object" && group !== "mock"
-        ? Object.keys(entries)
-            .filter(key => typeof entries[key] === "function")
-            .map(key => group + "." + key)
-        : [],
+      entries && typeof entries === "object" && group !== "mock"
+        ? methods(entries, prefix + group + ".")
+        : prefix && typeof entries === "function"
+          ? [prefix + group]
+          : [],
     )
     .sort();
 }
@@ -72,9 +74,9 @@ function methods(api) {
 test("host script is self-contained, versioned for Cove and exposes the full mock surface", () => {
   const { sdk } = host();
   assert.equal(sdk.version, "test-host");
-  assert.equal(source.match(/sdkVersion: "([^"]+)"/)?.[1], "1.23.0");
-  assert.equal(sdk.sdkVersion, "1.23.0");
-  assert.equal(methods(sdk).length, 65);
+  assert.equal(source.match(/sdkVersion: "([^"]+)"/)?.[1], "1.26.0-dev");
+  assert.equal(sdk.sdkVersion, "1.26.0-dev");
+  assert.equal(methods(sdk).length, 72);
   assert.deepEqual(methods(sdk), methods(createMockCove()));
   assert.ok(Object.isFrozen(sdk) && Object.isFrozen(sdk.sql));
 });

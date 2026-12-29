@@ -226,3 +226,74 @@ test("a failed initial notification does not leave a listener or remove an earli
   mock.mock.setContext({ width: 30 });
   assert.equal(calls, 4);
 });
+
+test("mock exposes tab approvals only in writable desktop panels", async () => {
+  const mock = createMockCove({
+    handlers: {
+      "browser.tabs.list": () => ({ ok: false, cancelled: true }),
+      "browser.tabs.prepare": ({ token }) => ({ ok: true, approval: token }),
+      "browser.tabs.commit": () => ({ ok: true, mode: "home", dismissed: true }),
+    },
+  });
+  assert.equal(mock.supports("browser.tabs.list"), false);
+  assert.ok(Object.isFrozen(mock.browser.tabs));
+  mock.mock.setContext({ surface: "panel" });
+  assert.deepEqual(await mock.browser.tabs.list(), { ok: false, cancelled: true });
+  const { approval } = await mock.browser.tabs.prepare({ token: "choice", action: "dismiss", ids: [] });
+  assert.deepEqual(await mock.browser.tabs.commit({ approval }), { ok: true, mode: "home", dismissed: true });
+  mock.mock.setContext({ readOnly: true });
+  await assert.rejects(mock.browser.tabs.commit({ approval }), /unavailable/);
+  mock.mock.setContext({ readOnly: false, phone: true });
+  assert.equal(mock.supports("browser.tabs.list"), false);
+});
+
+test("mock checks audio buffers, connected export formats and camera reference support", async () => {
+  const mock = createMockCove({
+    context: { mediaExportFormats: ["video/mp4"] },
+    handlers: {
+      "audio.open": () => null,
+      "audio.save": () => ({ downloaded: true }),
+      "camera.capture": () => null,
+      "media.export": () => ({ downloaded: false }),
+    },
+  });
+  assert.equal(mock.supports("media.supportsExport"), true);
+  assert.equal(mock.media.supportsExport("VIDEO/MP4"), true);
+  assert.equal(mock.media.supportsExport("video/webm"), false);
+  assert.equal(await mock.audio.open(), null);
+  await assert.rejects(mock.audio.save({ name: "take.wav", bytes: new ArrayBuffer(44) }), /WAV/);
+  const reference = { width: 1, height: 1, pixels: new Uint8ClampedArray(4), opacity: 15 };
+  await assert.rejects(mock.camera.capture({ reference }), /reference frames/);
+  mock.mock.setContext({ cameraReference: true, camera: true, phone: true, connected: true });
+  assert.equal(mock.media.supportsExport("video/mp4"), true);
+  assert.equal(await mock.camera.capture({ reference }), null);
+  await assert.rejects(mock.audio.open(), /unavailable/);
+  mock.mock.setContext({ connected: false });
+  assert.equal(mock.media.supportsExport("video/mp4"), false);
+});
+
+test("mock chat edits consume only the latest editable selection once", async () => {
+  const pending = Promise.withResolvers();
+  const mock = createMockCove({
+    context: { surface: "panel" },
+    handlers: {
+      "chat.updateReply": text => (text === "old" ? pending.promise : { ok: true, selectionId: text.trim() }),
+    },
+  });
+  assert.equal(mock.supports("chat.updateReply"), false);
+  mock.mock.setContext({ suggestedText: { origin: "answer", text: "read this", placement: "chat" } });
+  assert.equal(mock.supports("chat.updateReply"), true);
+  mock.actions.register("chat.edit", async (_, reviewed) => {
+    assert.ok(Object.isFrozen(reviewed));
+    return { text: reviewed.label };
+  });
+  const old = mock.chat.updateReply("old");
+  const { selectionId } = await mock.chat.updateReply(" read this ", " this ");
+  pending.resolve({ ok: true, selectionId: "old" });
+  await old;
+  await assert.rejects(mock.mock.invoke("chat.edit", {}, "old"), /selection changed/);
+  assert.deepEqual(await mock.mock.invoke("chat.edit", {}, selectionId), { text: "this" });
+  await assert.rejects(mock.mock.invoke("chat.edit", {}, selectionId), /selection changed/);
+  await mock.chat.updateReply("draft", undefined, { editable: false });
+  await assert.rejects(mock.mock.invoke("chat.edit", {}, "draft"), /selection changed/);
+});

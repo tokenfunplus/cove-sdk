@@ -21,6 +21,8 @@ const comments = {
     "Use the paired extension with user review. Request a session with a short purpose, keep row anchors in memory, and close the session on exit. Recheck support for each operation.",
   local:
     "SDK 1.23. Declare each method by its exact name. Check that a local model is available and handle user cancellation before passing a result to another operation.",
+  audio:
+    "On installed Mac pages and panels, declare **audio.open** for reviewed file selection or **files.save** for WAV export. Pass an ArrayBuffer.",
   camera:
     "Declare **camera.capture** and call from an explicit user action. Paired phones require separate camera approval and review. Check cameraLooks before requesting a look or a phone burst. Capture never saves automatically.",
   media:
@@ -32,10 +34,14 @@ const comments = {
   speech:
     "Use **speech.speak** for device speech and managed reading, **speech.record** for microphone capture, and **speech.transcribe** for transcription. Stop capture or playback when the user requests it.",
 };
-const methodCount = groups.reduce(
-  (count, group) => count + group.type.members.filter(ts.isMethodSignature).length,
-  0,
-);
+function countMethods(members) {
+  return members.reduce((count, member) => {
+    if (ts.isMethodSignature(member)) return count + 1;
+    if (member.type && ts.isTypeLiteralNode(member.type)) return count + countMethods(member.type.members);
+    return count;
+  }, 0);
+}
+const methodCount = countMethods(groups);
 const fence = content => ["```ts", content, "```"].join("\n");
 const docs = [
   "# JavaScript API reference",
