@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 206" fill="none">
+  <style>@media (max-width: 490px) { text {font-size: 21px} }</style>
+  <defs>
+    <linearGradient id="sea" x2="1" y2="1">
+      <stop stop-color="#f2fafb"/><stop offset=".48" stop-color="#ddf5f3"/><stop offset="1" stop-color="#e8f3fd"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".7" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#e0f4fc"/>
+    </linearGradient>
+    <linearGradient id="glass">
+      <stop stop-color="#7adace"/><stop offset=".5" stop-color="#4baab6"/><stop offset="1" stop-color="#478ec0"/>
+    </linearGradient>
+    <pattern id="grid" width="17" height="17" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".85" fill="#4d9caa" opacity=".3"/>
+    </pattern>
+    <pattern id="lines" width="32" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 0L32 16M32 0L0 16" stroke="#248d98" opacity=".11" stroke-width=".7"/>
+    </pattern>
+    <filter id="shade" x="-50%" y="-50%" width="200%" height="240%">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#106586" flood-opacity=".19"/>
+    </filter>
+    <g id="base" stroke="#438da7" stroke-width="1.2" stroke-linejoin="round">
+      <path d="M-77 0V9Q-77 13 -71 16L-9 47Q0 51 9 47L71 16Q77 13 77 9V0" fill="url(#glass)"/>
+      <path d="M-71 -6L-9 -37Q0 -41 9 -37L71 -6Q83 0 71 6L9 37Q0 41 -9 37L-71 6Q-83 0 -71 -6Z" fill="url(#face)"/>
+      <path d="M29 32l17 -8m6 -3 3 -1.5m5 -2.5 3 -1.5" stroke="white" stroke-linecap="round" stroke-width="2"/>
+    </g>
+    <g id="branch">
+      <path d="M159 96H285" stroke="#3296a3" stroke-width="1.6" stroke-dasharray="5 5"/>
+      <path d="M181 76H212L241 47H277M181 116H212L241 145H277" stroke="#53afb6" opacity=".6"/>
+      <path d="M231 91l6 5-6 5m-8 -10 6 5-6 5" stroke="#268d9c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g fill="#fff" stroke="#48a9b4" stroke-width="1.5"><circle cx="277" cy="47" r="3"/><circle cx="277" cy="145" r="3"/><circle cx="181" cy="96" r="4"/></g>
+    </g>
+    <g id="chip" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-12 -26v8M0 -26v8M12 -26v8M-12 26v-8M0 26v-8M12 26v-8M-26 -12h8M-26 0h8M-26 12h8M26 -12h-8M26 0h-8M26 12h-8"/>
+      <rect x="-18" y="-18" width="36" height="36" rx="5"/><rect x="-8" y="-8" width="16" height="16" rx="2"/>
+    </g>
+  </defs>
+  <path fill="url(#sea)" d="M0 0h720v206H0z"/>
+  <path fill="url(#grid)" d="M0 0h720v206H0z"/>
+  <path fill="url(#lines)" d="M0 140L140 206H0ZM720 66L580 0H720ZM0 0H139L0 68ZM720 206H580L720 139Z"/>
+  <use href="#branch"/><use href="#branch" transform="translate(720) scale(-1 1)"/>
+  <g filter="url(#shade)" transform="translate(360 57)">
+    <use href="#base" y="55"/><use href="#base" y="30"/><use href="#base" y="5"/>
+    <g transform="matrix(.93 .46 -.93 .46 0 4)" stroke-width="10" stroke-linecap="round">
+      <path d="M-23 12A25 25 0 1 1 23 -10" stroke="#24769e"/>
+      <path d="M-17 19Q-8 14 2 20Q17 27 24 10" stroke="#52b9ac"/>
+    </g>
+  </g>
+  <g filter="url(#shade)" stroke="#5096ad" stroke-width="1.3">
+    <rect x="60" y="56" width="113" height="83" rx="9" fill="#9cceed"/>
+    <rect x="56" y="52" width="113" height="83" rx="9" fill="url(#face)"/>
+    <path d="M56 71h113"/>
+    <path d="M71 62h.2m7 0h.2m7 0h.2" stroke="#55afba" stroke-width="4" stroke-linecap="round"/>
+    <path d="M99 94l-11 10 11 10m26-20 11 10-11 10m-8-26-10 32" stroke="#2585a3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="555" y="54" width="102" height="86" rx="17" fill="#85bad8"/>
+    <rect x="551" y="50" width="102" height="86" rx="17" fill="url(#face)"/>
+    <use href="#chip" transform="translate(602 93)" stroke="#2986a6" stroke-width="3.5"/>
+  </g>
+  <g font-family="system-ui,sans-serif" font-size="16" font-weight="600" fill="#184866" text-anchor="middle">
+    <text x="113" y="184">{{app}}</text><text x="360" y="184">Cove SDK</text><text x="602" y="184">{{host}}</text>
+  </g>
+</svg>

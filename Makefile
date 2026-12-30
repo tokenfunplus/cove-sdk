@@ -42,3 +42,9 @@ test-bindings:
 
 test-compiled: build package-bindings check-bindings test-bindings
 	node bindings/test/compiled.mjs $(LANGUAGES)
+
+.PHONY: docs
+
+docs:
+	cd docs && pnpm install --frozen-lockfile --ignore-scripts
+	node docs/build.mjs
