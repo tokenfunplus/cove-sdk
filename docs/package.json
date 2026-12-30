@@ -1,0 +1,13 @@
+{
+  "name": "cove-sdk-docs",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.11.0",
+  "devDependencies": {
+    "@fontsource-variable/inter": "6.0.1",
+    "highlight.js": "11.13.0",
+    "lucide-static": "1.97.0",
+    "markdown-it": "15.3.0",
+    "typescript": "5.9.3"
+  }
+}

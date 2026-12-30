@@ -1,0 +1,32 @@
+export const languages = {
+  en: "English",
+  zh: "简体中文",
+  ja: "日本語",
+  es: "Español",
+};
+
+export const labels = {
+  start: ["Getting started", "入门", "はじめに", "Primeros pasos"],
+  guides: ["Guides", "开发指南", "開発ガイド", "Guías"],
+  api: ["API reference", "API 参考", "API リファレンス", "Referencia de la API"],
+  search: ["Search docs…", "搜索文档…", "ドキュメントを検索…", "Buscar en la documentación…"],
+  none: ["No results", "没有找到结果", "該当する結果はありません", "Sin resultados"],
+  toc: ["On this page", "本页目录", "このページの内容", "En esta página"],
+  copy: ["Copy page", "复制本页", "ページをコピー", "Copiar página"],
+  code: ["Copy code", "复制代码", "コードをコピー", "Copiar código"],
+  done: ["Copied", "已复制", "コピーしました", "Copiado"],
+  failed: ["Copy failed", "复制失败", "コピーできませんでした", "Error al copiar"],
+  previous: ["Previous", "上一页", "前へ", "Anterior"],
+  next: ["Next", "下一页", "次へ", "Siguiente"],
+  menu: ["Navigation", "导航", "ナビゲーション", "Navegación"],
+  close: ["Close", "关闭", "閉じる", "Cerrar"],
+  theme: ["Toggle theme", "切换主题", "テーマを切り替え", "Cambiar tema"],
+  language: ["Language", "语言", "言語", "Idioma"],
+  terminal: ["Terminal", "终端", "ターミナル", "Terminal"],
+  tools: ["Toolchain", "工具链", "ツールチェーン", "Herramientas"],
+  output: ["Output", "产物", "出力", "Salida"],
+  app: ["Mini App", "小应用", "ミニアプリ", "Miniaplicación"],
+  host: ["Cove host", "Cove 宿主", "Cove ホスト", "Anfitrión Cove"],
+  source: ["View source", "查看源码", "ソースを見る", "Ver código"],
+  edit: ["Edit this page", "编辑本页", "このページを編集", "Editar página"],
+};

@@ -4,8 +4,14 @@ Build Mini Apps that run inside Cove. The JavaScript SDK lets an App use the
 host's local models, per-copy SQLite database, reviewed device tools and Chat
 drafts. The host owns permissions, model selection and storage.
 
+**[SDK documentation](https://tokenfunplus.github.io/cove-sdk/)** ·
+[简体中文](https://tokenfunplus.github.io/cove-sdk/zh/) ·
+[日本語](https://tokenfunplus.github.io/cove-sdk/ja/) ·
+[Español](https://tokenfunplus.github.io/cove-sdk/es/)
+
 | Start here | What you get |
 | --- | --- |
+| [Build with Cove](https://www.hicove.io/build) | Explore Mini App development on the Cove website |
 | [create-cove-app](create-cove-app/README.md) | Create a project, run a browser mock and pack a Mini App |
 | [JavaScript quick start](js/README.md) | An ESM package with TypeScript declarations and a standalone mock |
 | [Language SDKs](bindings/README.md) | Source bindings for Java, Kotlin, Go, Swift, Python, Rust and Dart Mini Apps |
@@ -78,6 +84,25 @@ coveapp pack js/dist/translator translator.coveapp
 Install the archive in Cove, grant text generation and select a managed
 on-device model for arbitrary input. The App never switches to an external
 model if local generation is unavailable.
+
+## Build the documentation
+
+Run `make docs` with Node.js 24 and pnpm 10.11.0. Open `docs/dist/index.html`
+or serve `docs/dist/` locally. The site uses relative links and includes all
+fonts, icons and search indexes. Keep generated files out of Git.
+
+Edit the guides in `docs/content/{en,zh,ja,es}.md`. Each page starts with
+`# page-id Title` and each section with `## anchor Heading`. Keep the IDs
+and order consistent across languages. Share examples in `snippets.md`
+using `{{name}}`. The build reads signatures from `js/src/contract.ts`
+and checks translations, section IDs and internal links. In `api.txt`,
+use one row per group or member with fields separated by ` | ` in the
+order key, English, Simplified Chinese, Japanese and Spanish.
+
+For GitHub Pages, choose **GitHub Actions** under **Settings → Pages → Build
+and deployment**. The SDK documentation workflow checks relevant pull
+requests and deploys changes on `main`. It can also run manually from
+`main`. Only the generated site is published.
 
 ## Develop the SDK
 
