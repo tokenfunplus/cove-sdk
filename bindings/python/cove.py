@@ -1,0 +1,451 @@
+"""Callbacks receive JSON text. Async methods return decoded values."""
+
+
+class CoveError(Exception):
+    def __init__(self, code, message):
+        super().__init__(message or "Cove request failed.")
+        self.code = code or "request_failed"
+        self.message = message or "Cove request failed."
+
+
+# Transcrypt adds methods to the data object and filters py_* and __*__ keys.
+# Keep the JSON data separate, including for SQL aliases like hasOwnProperty.
+# Use row.get(key) for arbitrary names: without operator overloading, Transcrypt
+# compiles row["py_get"] and the method row.get to the same JS property.
+_dict_methods = dict()
+
+
+def _dict_property(data, prop):
+    if prop == "py_get":
+        def lookup(key, fallback=None):
+            return data[key] if Object.hasOwn(data, key) else fallback
+        return lookup
+    if prop == "py_items":
+        return lambda: Object.entries(data)
+    if prop == "py_keys":
+        return lambda: Object.js_keys(data)
+    if prop == "py_values":
+        return lambda: Object.js_values(data)
+    if prop == "py_copy":
+        return lambda: __new__(Proxy(Object.fromEntries(Object.entries(data)), _dict_handler))
+    if prop == "__iter__" or prop == Symbol.iterator:
+        return lambda: iter(Object.js_keys(data))
+    if prop == "__len__":
+        return lambda: len(Object.js_keys(data))
+    if prop == "__contains__":
+        return lambda key: Object.hasOwn(data, key)
+    if prop == "toJSON":
+        return lambda: data
+    if prop == "__class__":
+        return dict
+    if Object.hasOwn(_dict_methods, prop):
+        return _dict_methods[prop].bind(data)
+    return data[prop]
+
+
+_dict_handler = {
+    "get": _dict_property,
+    "has": lambda data, key: Object.hasOwn(_dict_methods, key) or Object.hasOwn(data, key),
+}
+
+
+def _decode(text):
+    # A JSON reviver visits children first, including objects inside arrays.
+    def revive(key, value):
+        if value is not None and Object.getPrototypeOf(value) is Object.prototype:
+            return __new__(Proxy(value, _dict_handler))
+        return value
+
+    return JSON.parse(text, revive)
+
+
+def register_action(name, handler):
+    """Register an async handler taking the input dict and optional reviewed selection."""
+    async def start(args_json, complete):
+        args = _decode(args_json)
+        result = await handler(args[0], args[1])
+        complete(JSON.stringify(result), "", "")
+
+    globalThis.CoveBridge.registerAction(name, start)
+
+
+def on_context_change(handler):
+    """Deliver the initial context synchronously and return a subscription ID."""
+    def notify(context_json):
+        handler(_decode(context_json))
+
+    return globalThis.CoveBridge.onContextChange(notify)
+
+
+def off_context_change(subscription):
+    globalThis.CoveBridge.offContextChange(subscription)
+
+
+def on_run(handler):
+    globalThis.CoveBridge.onRun(handler)
+
+
+def on_run_async(handler):
+    """Register an async handler returning a JSON-encodable value."""
+    async def start(text, complete):
+        result = await handler(text)
+        complete(JSON.stringify(result), "", "")
+
+    on_run(start)
+
+
+def finish(result_json, error_text, error_code=""):
+    globalThis.CoveBridge.finish(result_json, error_text, error_code)
+
+
+def call(method, args, done):
+    """Pass a list of SDK arguments. The optional third callback value is the error code."""
+    globalThis.CoveBridge.call(method, JSON.stringify(args), done)
+
+
+async def call_async(method, args):
+    """Preserve cancellations as None and raise CoveError on host failure."""
+    def request(resolve, reject):
+        def done(result_json, error_text, error_code):
+            if error_text or error_code:
+                reject(CoveError(error_code, error_text))
+            else:
+                resolve(result_json)
+
+        call(method, args, done)
+
+    result = await __new__(Promise(request))
+    return _decode(result)
+
+
+def query(sql, params, done):
+    call("sql.query", [sql, params], done)
+
+
+async def query_async(sql, params):
+    return await call_async("sql.query", [sql, params])
+
+
+def generate(prompt, done):
+    call("ai.generate", [prompt], done)
+
+
+def generate_with_role(prompt, role, done):
+    call("ai.generate", [prompt, {"role": role}], done)
+
+
+async def generate_async(prompt, role=None):
+    args = [prompt] if role is None else [prompt, {"role": role}]
+    return await call_async("ai.generate", args)
+
+
+async def open_file():
+    return await call_async("files.open", [])
+
+
+async def save_file(name: str, text: str):
+    return await call_async("files.save", [{"name": name, "text": text}])
+
+
+async def generate_image(prompt: str):
+    return await call_async("images.generate", [{"prompt": prompt}])
+
+
+async def speak(text: str, language: str, rate: float = 1):
+    return await call_async("speech.speak", [{"text": text, "language": language, "rate": rate}])
+
+# Generated by bindings/generate.mjs from js/src/contract.ts.
+async def local_orient(options=None):
+    return await call_async("local.orient", [options])
+
+
+async def local_unwarp(options=None):
+    return await call_async("local.unwarp", [options])
+
+
+async def local_layout(options=None):
+    return await call_async("local.layout", [options])
+
+
+async def local_table(options=None):
+    return await call_async("local.table", [options])
+
+
+async def local_cutout(options=None):
+    return await call_async("local.cutout", [options])
+
+
+async def local_depth(options=None):
+    return await call_async("local.depth", [options])
+
+
+async def local_embed(options=None):
+    return await call_async("local.embed", [options])
+
+
+async def local_denoise(options=None):
+    return await call_async("local.denoise", [options])
+
+
+async def local_segments(options=None):
+    return await call_async("local.segments", [options])
+
+
+async def local_rerank(options):
+    return await call_async("local.rerank", [options])
+
+
+async def version():
+    return await call_async("version", [])
+
+
+async def sdk_version():
+    return await call_async("sdkVersion", [])
+
+
+async def supports(method):
+    return await call_async("supports", [method])
+
+
+async def browser_tabs_list():
+    return await call_async("browser.tabs.list", [])
+
+
+async def browser_tabs_prepare(options):
+    return await call_async("browser.tabs.prepare", [options])
+
+
+async def browser_tabs_commit(options):
+    return await call_async("browser.tabs.commit", [options])
+
+
+async def browser_open_source(source):
+    return await call_async("browser.openSource", [source])
+
+
+async def browser_request_session(options):
+    return await call_async("browser.requestSession", [options])
+
+
+async def browser_pick(id):
+    return await call_async("browser.pick", [id])
+
+
+async def browser_next_page(id):
+    return await call_async("browser.nextPage", [id])
+
+
+async def browser_extend(id):
+    return await call_async("browser.extend", [id])
+
+
+async def browser_highlight(id, anchor):
+    return await call_async("browser.highlight", [id, anchor])
+
+
+async def browser_annotate(id, marks):
+    return await call_async("browser.annotate", [id, marks])
+
+
+async def browser_locate(id, anchor):
+    return await call_async("browser.locate", [id, anchor])
+
+
+async def browser_close(id):
+    return await call_async("browser.close", [id])
+
+
+async def ui_accept_browser_table(id):
+    return await call_async("ui.acceptBrowserTable", [id])
+
+
+async def ui_accept_browser_selection(id):
+    return await call_async("ui.acceptBrowserSelection", [id])
+
+
+async def ui_get_context():
+    return await call_async("ui.getContext", [])
+
+
+async def ui_open_chrome_setup():
+    return await call_async("ui.openChromeSetup", [])
+
+
+async def ui_request_expand():
+    return await call_async("ui.requestExpand", [])
+
+
+async def ui_open_panel():
+    return await call_async("ui.openPanel", [])
+
+
+async def ui_review_context():
+    return await call_async("ui.reviewContext", [])
+
+
+async def ui_open_panel_with_draft(text):
+    return await call_async("ui.openPanelWithDraft", [text])
+
+
+async def ui_set_inline_height(height):
+    return await call_async("ui.setInlineHeight", [height])
+
+
+async def ui_confirm(options):
+    return await call_async("ui.confirm", [options])
+
+
+async def ui_toast(message):
+    return await call_async("ui.toast", [message])
+
+
+async def health_receive():
+    return await call_async("health.receive", [])
+
+
+async def web_read_page(options):
+    return await call_async("web.readPage", [options])
+
+
+async def media_usage():
+    return await call_async("media.usage", [])
+
+
+async def media_put(options):
+    return await call_async("media.put", [options])
+
+
+async def media_get(options):
+    return await call_async("media.get", [options])
+
+
+async def media_remove(options):
+    return await call_async("media.remove", [options])
+
+
+async def media_supports_export(mime_type):
+    return await call_async("media.supportsExport", [mime_type])
+
+
+async def media_export(options):
+    return await call_async("media.export", [options])
+
+
+async def audio_open():
+    return await call_async("audio.open", [])
+
+
+async def audio_save(options):
+    return await call_async("audio.save", [options])
+
+
+async def files_open():
+    return await call_async("files.open", [])
+
+
+async def files_save(options):
+    return await call_async("files.save", [options])
+
+
+async def camera_capture(options=None):
+    return await call_async("camera.capture", [options])
+
+
+async def images_recognize(options):
+    return await call_async("images.recognize", [options])
+
+
+async def images_generate(options):
+    return await call_async("images.generate", [options])
+
+
+async def images_generate_pixel(options):
+    return await call_async("images.generatePixel", [options])
+
+
+async def images_clear_pixel_model():
+    return await call_async("images.clearPixelModel", [])
+
+
+async def images_extract_text(options=None):
+    return await call_async("images.extractText", [options])
+
+
+async def images_remove_background():
+    return await call_async("images.removeBackground", [])
+
+
+async def speech_speak(options):
+    return await call_async("speech.speak", [options])
+
+
+async def speech_read(options):
+    return await call_async("speech.read", [options])
+
+
+async def speech_set_autoplay(options):
+    return await call_async("speech.setAutoplay", [options])
+
+
+async def speech_record(options=None):
+    return await call_async("speech.record", [options])
+
+
+async def speech_stop_recording():
+    return await call_async("speech.stopRecording", [])
+
+
+async def speech_end_call():
+    return await call_async("speech.endCall", [])
+
+
+async def speech_stop():
+    return await call_async("speech.stop", [])
+
+
+async def speech_transcribe():
+    return await call_async("speech.transcribe", [])
+
+
+async def sql_data_version():
+    return await call_async("sql.dataVersion", [])
+
+
+async def sql_query(sql, params=None):
+    return await call_async("sql.query", [sql, params])
+
+
+async def sql_execute(sql, params=None):
+    return await call_async("sql.execute", [sql, params])
+
+
+async def sql_transaction(statements):
+    return await call_async("sql.transaction", [statements])
+
+
+async def sql_migrate(steps):
+    return await call_async("sql.migrate", [steps])
+
+
+async def ai_generate(prompt, options=None):
+    return await call_async("ai.generate", [prompt, options])
+
+
+async def ai_generate_local(prompt):
+    return await call_async("ai.generateLocal", [prompt])
+
+
+async def ai_cancel():
+    return await call_async("ai.cancel", [])
+
+
+async def chat_add_to_draft(text):
+    return await call_async("chat.addToDraft", [text])
+
+
+async def chat_update_reply(text, label=None, options=None):
+    return await call_async("chat.updateReply", [text, label, options])
+
+
+async def actions_thumbnail_limits():
+    return await call_async("actions.thumbnailLimits", [])

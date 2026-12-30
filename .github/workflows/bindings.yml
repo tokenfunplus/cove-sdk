@@ -1,0 +1,103 @@
+name: Language SDKs
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: language-sdks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compiled-bindings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.11.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+          cache-dependency-path: js/pnpm-lock.yaml
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: bindings/go/go.mod
+          cache: false
+      - name: Install Java, Kotlin, Dart and Python author tools
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.tar.gz -o maven.tar.gz
+          echo "bcfe4fe305c962ace56ac7b5fc7a08b87d5abd8b7e89027ab251069faebee516b0ded8961445d6d91ec1985dfe30f8153268843c89aa392733d1a3ec956c9978  maven.tar.gz" | sha512sum -c -
+          tar xzf maven.tar.gz
+          echo "$RUNNER_TEMP/apache-maven-3.9.11/bin" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 https://storage.googleapis.com/dart-archive/channels/stable/release/3.14.5/sdk/dartsdk-linux-x64-release.zip -o dart.zip
+          echo "a3adc63537fd9b84a3cc53bd3efff002f9360afb73ca9da6c43e1295e1b1051c  dart.zip" | sha256sum -c -
+          unzip -q dart.zip
+          echo "$RUNNER_TEMP/dart-sdk/bin" >> "$GITHUB_PATH"
+          python3.12 -m venv python-tools
+          echo "transcrypt==3.9.4 --hash=sha256:1da6d32953a6c081a93b47ccb4f7a573eb9b799ed890804246b1d3e1476e550b" > transcrypt.txt
+          python-tools/bin/pip install --only-binary=:all: --require-hashes --no-deps -r transcrypt.txt
+          echo "$RUNNER_TEMP/python-tools/bin" >> "$GITHUB_PATH"
+      - name: Install Rust and matching Swift WebAssembly toolchains
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          rustup toolchain install 1.98.1 --profile minimal --target wasm32-unknown-unknown
+          echo "RUSTUP_TOOLCHAIN=1.98.1" >> "$GITHUB_ENV"
+          base=https://download.swift.org/swift-6.3.3-release
+          release=swift-6.3.3-RELEASE
+          curl -fsSL --retry 3 "$base/ubuntu2404/$release/$release-ubuntu24.04.tar.gz" -o swift.tar.gz
+          echo "da8272a5fddccd65b1529ed0e52e04526e2eadd4237d58d6220efeb973c6cd19  swift.tar.gz" | sha256sum -c -
+          tar xzf swift.tar.gz
+          rm swift.tar.gz
+          swift_bin="$RUNNER_TEMP/$release-ubuntu24.04/usr/bin"
+          # Avoid SwiftPM's network installer. Compile with the verified bundle in this job only.
+          curl -fsSL --retry 3 "$base/wasm-sdk/$release/${release}_wasm.artifactbundle.tar.gz" -o wasm-sdk.tar.gz
+          echo "cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7  wasm-sdk.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/swift-sdks"
+          tar xzf wasm-sdk.tar.gz -C "$RUNNER_TEMP/swift-sdks"
+          echo "SWIFT_SDKS_PATH=$RUNNER_TEMP/swift-sdks" >> "$GITHUB_ENV"
+          echo "$swift_bin" >> "$GITHUB_PATH"
+      - name: Test all seven SDK archives in Chromium
+        run: |
+          make install
+          export COVE_BROWSER_BIN="$(command -v google-chrome || command -v chromium)"
+          make test-compiled
+          (cd bindings/dist && sha256sum --strict --check SHA256SUMS)
+      - name: Check out the matching Cove contract and test fixtures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tokenfunplus/cove
+          ref: c270656d2303b942c3ad10b1adad7e685afd38d5
+          path: .cove-reference
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            apps/web/src/lib
+            services/local-service/internal/appruntime
+            services/local-service/internal/phoneweb/assets
+      - name: Verify the generated JS SDK against Cove
+        run: COVE_REPO="$GITHUB_WORKSPACE/.cove-reference" make test-host
+      - name: Save tested SDKs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cove-language-sdks
+          path: |
+            bindings/dist/cove-sdk-*.tgz
+            bindings/dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7

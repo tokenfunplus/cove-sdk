@@ -28,6 +28,8 @@ function host({ phone = false } = {}) {
     parent,
     document,
     MessagePort,
+    TextEncoder,
+    ArrayBuffer,
     crypto: { randomUUID },
     addEventListener(name, listener) {
       events[name] = listener;
@@ -57,14 +59,14 @@ function host({ phone = false } = {}) {
   return { sdk: window.cove, documentId, timers, messages, events, send, retry: () => tick?.() };
 }
 
-function methods(api) {
+function methods(api, prefix = "") {
   return Object.entries(api)
     .flatMap(([group, entries]) =>
-      typeof entries === "object" && group !== "mock"
-        ? Object.keys(entries)
-            .filter(key => typeof entries[key] === "function")
-            .map(key => group + "." + key)
-        : [],
+      entries && typeof entries === "object" && group !== "mock"
+        ? methods(entries, prefix + group + ".")
+        : prefix && typeof entries === "function"
+          ? [prefix + group]
+          : [],
     )
     .sort();
 }
@@ -72,9 +74,9 @@ function methods(api) {
 test("host script is self-contained, versioned for Cove and exposes the full mock surface", () => {
   const { sdk } = host();
   assert.equal(sdk.version, "test-host");
-  assert.equal(source.match(/sdkVersion: "([^"]+)"/)?.[1], "1.23.0");
-  assert.equal(sdk.sdkVersion, "1.23.0");
-  assert.equal(methods(sdk).length, 65);
+  assert.equal(source.match(/sdkVersion: "([^"]+)"/)?.[1], "1.26.0-dev");
+  assert.equal(sdk.sdkVersion, "1.26.0-dev");
+  assert.equal(methods(sdk).length, 72);
   assert.deepEqual(methods(sdk), methods(createMockCove()));
   assert.ok(Object.isFrozen(sdk) && Object.isFrozen(sdk.sql));
 });
@@ -117,7 +119,7 @@ test("SQL request envelopes, parallel responses, error codes and timeouts preser
   const [timer] = h.timers;
   assert.equal(timer.ms, 10000);
   timer.expire();
-  await assert.rejects(write, /interrupted/);
+  await assert.rejects(write, { message: /interrupted/, code: "timeout" });
   h.retry();
   assert.equal(h.messages.filter(m => m.params?.statement?.sql === "DELETE FROM t").length, 1);
 });
@@ -129,8 +131,78 @@ test("failed sends release pending slots, and closing a page rejects every outst
   const pending = Array.from({ length: 32 }, () => h.sdk.files.open());
   await assert.rejects(h.sdk.files.open(), /Too many/);
   h.events.pagehide({ persisted: false });
-  await Promise.all(pending.map(p => assert.rejects(p, /cancelled/)));
+  await Promise.all(pending.map(p => assert.rejects(p, { message: /cancelled/, code: "cancelled" })));
   assert.equal(h.timers.size, 0);
+});
+
+test("cache restoration cancels desktop reviews and preserves unbound storage and cancellation replies", async () => {
+  const h = host();
+  await h.send({
+    type: "host-context",
+    documentId: h.documentId,
+    value: { surface: "panel", methods: ["browser.tabs.commit"] },
+  });
+  const generate = h.sdk.ai.generate("test");
+  const draft = h.sdk.chat.addToDraft("review");
+  const commit = h.sdk.browser.tabs.commit({ approval: "approval" });
+  const cancel = h.sdk.ai.cancel();
+  const query = h.sdk.sql.query("SELECT 1");
+  const [modelRequest, draftRequest, , cancelRequest, queryRequest] = h.messages.slice(-5);
+  assert.equal(modelRequest.documentId, undefined);
+  assert.equal(draftRequest.documentId, undefined);
+  h.events.pagehide({ persisted: true });
+  h.events.pageshow({ persisted: true });
+  assert.notEqual(h.messages.at(-1).documentId, h.documentId);
+  await h.send({ type: "response", id: modelRequest.id, value: "old result" });
+  await h.send({ type: "response", id: draftRequest.id, value: { ok: true } });
+  await assert.rejects(generate, { code: "cancelled" });
+  await assert.rejects(draft, { code: "cancelled" });
+  await assert.rejects(commit, { code: "tab_commit_unknown" });
+  assert.equal(h.timers.size, 2);
+  await h.send({ type: "response", id: cancelRequest.id, value: true });
+  await h.send({ type: "response", id: queryRequest.id, value: { rows: [1] } });
+  assert.equal(await cancel, true);
+  assert.deepEqual(await query, [1]);
+  assert.equal(h.timers.size, 0);
+});
+
+test("a cached phone document retains AI and draft requests on its private port", async () => {
+  const h = host({ phone: true });
+  const generate = h.sdk.ai.generate("test");
+  const draft = h.sdk.chat.addToDraft("review");
+  const [modelRequest, draftRequest] = h.messages.slice(-2);
+  h.events.pagehide({ persisted: true });
+  h.events.pageshow({ persisted: true });
+  assert.equal(h.messages.at(-1).documentId, h.documentId);
+  await h.send({ type: "response", id: modelRequest.id, value: "answer" });
+  await h.send({ type: "response", id: draftRequest.id, value: { ok: true } });
+  assert.equal(await generate, "answer");
+  assert.equal((await draft).ok, true);
+  assert.equal(h.timers.size, 0);
+});
+
+test("a host listener that fails during initial delivery is removed only if newly added", async () => {
+  const h = host();
+  const error = new Error("Not ready");
+  let fail = true;
+  let calls = 0;
+  const listener = () => {
+    calls++;
+    if (fail) throw error;
+  };
+  assert.throws(() => h.sdk.ui.onContextChange(listener), error);
+  await h.send({ type: "host-context", value: { width: 1 } });
+  assert.equal(calls, 1);
+  fail = false;
+  const stop = h.sdk.ui.onContextChange(listener);
+  fail = true;
+  assert.throws(() => h.sdk.ui.onContextChange(listener), error);
+  fail = false;
+  await h.send({ type: "host-context", value: { width: 2 } });
+  assert.equal(calls, 4);
+  stop();
+  await h.send({ type: "host-context", value: { width: 3 } });
+  assert.equal(calls, 4);
 });
 
 test("desktop OCR discards provided images and phone requests retain their port across cache restoration", async () => {

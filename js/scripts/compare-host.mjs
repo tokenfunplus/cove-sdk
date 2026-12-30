@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 // Run the upstream regression suite against our generated artifacts without
 // modifying the host checkout or depending on the branch checked out there.
 const root = fileURLToPath(new URL("../", import.meta.url));
-const host = resolve(process.argv[2] ?? "../../cove");
-const ref = process.argv[3] ?? "fa68a03c181aba178c570b1e683c644197999034";
+const host = resolve(process.argv[2] ?? process.env.COVE_REPO ?? "../../cove");
+const ref = process.argv[3] ?? "c270656d2303b942c3ad10b1adad7e685afd38d5";
 const temp = await mkdtemp(join(tmpdir(), "cove-sdk-test-"));
 const runtime = "services/local-service/internal/appruntime";
 try {
@@ -17,11 +17,12 @@ try {
     .toString()
     .trim();
   console.log("Testing against Cove", revision);
-  const exportParser = "apps/web/src/lib/browser-app-export.ts";
+  const phone = "services/local-service/internal/phoneweb/assets";
   for (const path of [
     "scripts/browser-sdk.test.mjs",
     "apps/web/src/lib/browser-app-contract.ts",
-    ...(git("ls-tree", "--name-only", revision, "--", exportParser).length ? [exportParser] : []),
+    "apps/web/src/lib/browser-app-export.ts",
+    ...["phone.js", "index.html", "tasks.js", "apps.js"].map(name => phone + "/" + name),
     "apps/web/package.json",
     runtime + "/assets/container.js",
     runtime + "/testdata/excerpt/shelf.js",
@@ -32,11 +33,13 @@ try {
   }
   await mkdir(join(temp, "docs"));
   await mkdir(join(temp, "apps/web/node_modules"));
-  await symlink(
-    join(root, "node_modules/typescript"),
-    join(temp, "apps/web/node_modules/typescript"),
-    "junction",
-  );
+  for (const dependency of ["typescript", "jsdom"]) {
+    await symlink(
+      join(root, "node_modules", dependency),
+      join(temp, "apps/web/node_modules", dependency),
+      "junction",
+    );
+  }
   await copyFile(join(root, "dist/host/cove-sdk.js"), join(temp, runtime, "assets/cove-sdk.js"));
   await copyFile(join(root, "dist/host/cove-sdk.d.ts"), join(temp, "docs/cove-sdk.d.ts"));
   execFileSync(process.execPath, ["--test", "scripts/browser-sdk.test.mjs"], {

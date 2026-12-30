@@ -3,6 +3,10 @@ import type { Rpc } from "../host/requests.js";
 
 export function createMedia(rpc: Rpc, phone: boolean) {
   return {
+    audio: Object.freeze<CoveSDK["audio"]>({
+      open: () => rpc("audio.open"),
+      save: options => rpc("audio.save", { name: options?.name, bytes: options?.bytes }),
+    }),
     camera: Object.freeze<CoveSDK["camera"]>({
       capture: options => rpc("camera.capture", options),
     }),

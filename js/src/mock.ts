@@ -22,6 +22,8 @@ export interface MockCove extends CoveSDK {
     invoke(
       name: string,
       input?: Record<string, unknown>,
+      /** Use the latest chat.updateReply result to simulate a reviewed chat.edit. */
+      selectionId?: string,
     ): ReturnType<Parameters<CoveSDK["actions"]["register"]>[1]>;
   };
 }
@@ -59,32 +61,63 @@ export function createMockCove(options: MockOptions = {}): MockCove {
   const handlers = { ...options.handlers };
   const actions = createActions(() => {});
   const context = createContext("mock");
+  const tabs: Record<string, unknown> = {};
   const groups: Record<string, Record<string, unknown>> = {
+    browser: { tabs },
+    media: { supportsExport: context.supportsExport },
     ui: { getContext: context.getContext, onContextChange: context.onContextChange },
   };
   const names = Object.keys(requests) as RpcName[];
+  let revision = 0;
+  let mediaExportFormats: CoveContext["mediaExportFormats"];
 
   function setContext(patch: Partial<CoveContext>) {
-    const surface = patch.surface ?? context.getContext().surface;
-    const phone = patch.phone ?? context.getContext().phone;
+    const next = { ...context.getContext(), ...patch };
+    const { surface, phone } = next;
     const methods: string[] = ["ui.getContext", "ui.onContextChange"];
     if (!phone && surface !== "inline") methods.push("actions.register");
     for (const name of names) {
       if (typeof handlers[name] !== "function") continue;
       if (phone && !phoneMethods.has(name)) continue;
-      if (phone && name === "media.put" && (patch.phoneCanEdit ?? context.getContext().phoneCanEdit) !== true)
+      if (phone && name === "media.put" && next.phoneCanEdit !== true) continue;
+      if (name === "ui.openChromeSetup" && surface !== "page") continue;
+      if (name === "chat.updateReply" && (surface !== "panel" || next.suggestedText?.placement !== "chat"))
         continue;
       const inline = name === "ui.setInlineHeight" || name === "ui.openPanelWithDraft";
       if (name === "ui.openPanel" || inline === (surface === "inline")) methods.push(name);
     }
-    context.update({ ...patch, surface, phone, methods });
+    if (!methods.includes("chat.updateReply")) {
+      revision++;
+      actions.clearSelection();
+    }
+    // Read-only views hide export formats without changing the mock host's configuration.
+    if (Object.hasOwn(patch, "mediaExportFormats")) {
+      mediaExportFormats = Array.isArray(patch.mediaExportFormats)
+        ? [...patch.mediaExportFormats]
+        : undefined;
+    }
+    context.update({ ...patch, mediaExportFormats, methods });
   }
   setContext(options.context ?? {});
 
+  const updateReply = handlers["chat.updateReply"];
+  if (updateReply) {
+    // A delayed acknowledgement cannot replace a newer publication.
+    handlers["chat.updateReply"] = async (...args) => {
+      const current = ++revision;
+      actions.clearSelection();
+      const [text, label, options] = args;
+      const publication = { text, label, editable: options?.editable };
+      const result = await updateReply(...args);
+      if (current === revision) actions.publish(result.selectionId, publication);
+      return result;
+    };
+  }
+
   for (const name of names) {
-    const [group, method] = name.split(".") as [string, string];
-    const members = (groups[group] ??= {});
-    members[method] = async (...args: unknown[]) => {
+    const [group, method, nested] = name.split(".") as [string, string, string?];
+    const members = nested ? tabs : (groups[group] ??= {});
+    members[nested ?? method] = async (...args: unknown[]) => {
       const handler = handlers[name] as ((...args: unknown[]) => unknown) | undefined;
       if (!handler || !context.supports(name)) {
         throw new Error(`Mock method ${name} is unavailable. Check the current surface and mock handlers.`);
@@ -94,6 +127,7 @@ export function createMockCove(options: MockOptions = {}): MockCove {
       return handler(...args);
     };
   }
+  Object.freeze(tabs);
   for (const members of Object.values(groups)) Object.freeze(members);
 
   // The exhaustive requests table supplies all the asynchronous method groups.
@@ -106,11 +140,11 @@ export function createMockCove(options: MockOptions = {}): MockCove {
     actions: actions.actions,
     mock: Object.freeze({
       setContext,
-      async invoke(name: string, input = {}) {
+      async invoke(name: string, input = {}, selectionId?: string) {
         if (!context.supports("actions.register")) {
           throw new Error("Mock actions are unavailable in phone and inline views.");
         }
-        return actions.invoke(name, input);
+        return actions.invoke(name, input, selectionId);
       },
     }),
   }) as MockCove;

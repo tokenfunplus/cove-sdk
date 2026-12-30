@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { languages } from "../../bindings/contract.mjs";
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 const pkg = JSON.parse(await readFile("package.json", "utf8"));
@@ -108,7 +109,11 @@ try {
   checkPublish(cli, starter);
   assert.ok(cli.files.some(file => file.path === "dist/" + pack.filename));
   const assets = ["manifest.json", "cove-sdk.d.ts", "cove-sdk.js"];
-  const files = [pack.filename, cli.filename, ...assets];
+  // Stage only the named archives, never unrelated files in a local dist directory.
+  execFileSync(process.execPath, ["../bindings/package.mjs"], { stdio: "inherit" });
+  const archives = Object.keys(languages).map(language => "cove-sdk-" + language + ".tgz");
+  for (const name of archives) await copyFile(join("../bindings/dist", name), join(stage, name));
+  const files = [pack.filename, cli.filename, ...assets, ...archives];
   for (const name of assets) {
     const target = join(stage, name);
     await copyFile("dist/host/" + name, target);
