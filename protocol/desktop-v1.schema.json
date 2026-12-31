@@ -1,0 +1,148 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Cove desktop v1 request, response and NDJSON event types",
+  "definitions": {
+    "secret": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+    "id": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "base64": { "type": "string", "minLength": 4, "pattern": "^[A-Za-z0-9+/]+={0,2}$" },
+    "filename": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[^/\\\\:]+$" },
+    "pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code"],
+      "properties": { "code": { "$ref": "#/definitions/secret" } }
+    },
+    "grant": {
+      "type": "object",
+      "required": ["token"],
+      "properties": { "token": { "$ref": "#/definitions/secret" }, "confirm": { "const": true } }
+    },
+    "model": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": { "id": { "$ref": "#/definitions/id" }, "name": { "type": "string" } }
+    },
+    "models": {
+      "type": "object",
+      "required": ["models"],
+      "properties": { "models": { "type": "array", "items": { "$ref": "#/definitions/model" } } }
+    },
+    "tools": {
+      "type": "object",
+      "required": ["models", "capabilities"],
+      "properties": {
+        "capabilities": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "allOf": [{ "$ref": "#/definitions/model" }],
+            "required": ["capability"],
+            "properties": { "capability": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "generate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt", "model_id"],
+      "properties": {
+        "model_id": { "$ref": "#/definitions/id" },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 12000 }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_id", "name", "data_base64"],
+      "properties": {
+        "model_id": { "$ref": "#/definitions/id" },
+        "name": { "$ref": "#/definitions/filename" },
+        "data_base64": { "$ref": "#/definitions/base64" }
+      }
+    },
+    "transcribe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_id", "name", "data_base64"],
+      "properties": {
+        "model_id": { "$ref": "#/definitions/id" },
+        "name": { "$ref": "#/definitions/filename" },
+        "data_base64": { "$ref": "#/definitions/base64" },
+        "language": { "enum": ["", "en", "zh", "ja"] }
+      }
+    },
+    "search": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_id", "name", "data_base64", "query"],
+      "properties": {
+        "model_id": { "$ref": "#/definitions/id" },
+        "name": { "$ref": "#/definitions/filename" },
+        "data_base64": { "$ref": "#/definitions/base64" },
+        "query": { "type": "string", "minLength": 1, "maxLength": 400 }
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_id", "prompt"],
+      "properties": {
+        "model_id": { "$ref": "#/definitions/id" },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 1000 }
+      }
+    },
+    "text": {
+      "type": "object",
+      "required": ["text"],
+      "properties": { "text": { "type": "string" } }
+    },
+    "png": {
+      "type": "object",
+      "required": ["png_base64"],
+      "properties": { "png_base64": { "$ref": "#/definitions/base64" } }
+    },
+    "matches": {
+      "type": "object",
+      "required": ["matches"],
+      "properties": {
+        "matches": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "required": ["text", "score"],
+            "properties": {
+              "text": { "type": "string" },
+              "score": { "type": "number" },
+              "page": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "event": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "text"],
+          "properties": {
+            "type": { "const": "delta" },
+            "text": { "type": "string" },
+            "reset": { "type": "boolean" }
+          }
+        },
+        { "type": "object", "required": ["type"], "properties": { "type": { "const": "done" } } },
+        {
+          "type": "object",
+          "required": ["type", "code"],
+          "properties": {
+            "type": { "const": "error" },
+            "code": { "type": "string" }
+          }
+        }
+      ]
+    }
+  }
+}

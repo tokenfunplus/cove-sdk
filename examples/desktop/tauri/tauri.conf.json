@@ -1,0 +1,38 @@
+{
+  "productName": "Cove Tauri",
+  "identifier": "io.github.tokenfunplus.cove.example.tauri",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Cove · Tauri",
+        "width": 680,
+        "height": 580,
+        "minWidth": 480,
+        "minHeight": 480,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ipc: http://ipc.localhost",
+      "capabilities": [
+        {
+          "identifier": "local-generation",
+          "windows": ["main"],
+          "permissions": [
+            "allow-connect",
+            "allow-refresh-models",
+            "allow-generate",
+            "allow-cancel",
+            "allow-disconnect",
+            "allow-force-quit",
+            "core:event:allow-listen",
+            "core:event:allow-unlisten"
+          ]
+        }
+      ]
+    }
+  }
+}

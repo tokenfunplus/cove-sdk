@@ -5,6 +5,7 @@
     "noEmit": true,
     "paths": {
       "@tokenfunplus/cove-sdk": ["../dist/index.d.ts"],
+      "@tokenfunplus/cove-sdk/desktop": ["../dist/desktop.d.ts"],
       "@tokenfunplus/cove-sdk/mock": ["../dist/mock.d.ts"]
     },
     "module": "ESNext",

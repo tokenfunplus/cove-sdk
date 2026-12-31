@@ -1,0 +1,125 @@
+[
+  { "id": "legacy host", "legacy": true, "operation": "inventory", "result": "ok" },
+  { "id": "confirmed tools", "operation": "tools", "result": "ok" },
+  {
+    "id": "valid grant with non-201 status",
+    "route": "pair",
+    "replyStatus": 200,
+    "legacy": true,
+    "result": "unavailable"
+  },
+  { "id": "partial generation with done", "route": "generate", "replyStatus": 206, "result": "unavailable" },
+  {
+    "id": "partial model list",
+    "route": "models",
+    "operation": "inventory",
+    "replyStatus": 206,
+    "result": "unavailable"
+  },
+  {
+    "id": "partial tool list",
+    "route": "tools",
+    "operation": "tools",
+    "replyStatus": 206,
+    "result": "unavailable"
+  },
+  {
+    "id": "duplicate capability",
+    "route": "tools",
+    "operation": "tools",
+    "duplicateCapability": true,
+    "result": "unavailable"
+  },
+  {
+    "id": "nonfinal OCR response",
+    "route": "ocr",
+    "operation": "tools",
+    "replyStatus": 202,
+    "result": "unavailable"
+  },
+  {
+    "id": "nonfinal transcription",
+    "route": "transcribe",
+    "operation": "tools",
+    "replyStatus": 202,
+    "result": "unavailable"
+  },
+  {
+    "id": "partial image",
+    "route": "image",
+    "operation": "tools",
+    "replyStatus": 206,
+    "result": "unavailable"
+  },
+  {
+    "id": "partial search response",
+    "route": "search",
+    "operation": "tools",
+    "replyStatus": 206,
+    "result": "unavailable"
+  },
+  { "id": "positional inventory", "operation": "inventory", "badModel": "array", "result": "unavailable" },
+  { "id": "empty model id", "operation": "inventory", "badModel": "empty", "result": "unavailable" },
+  {
+    "id": "model id over 255 characters",
+    "operation": "inventory",
+    "badModel": "long",
+    "result": "unavailable"
+  },
+  { "id": "page zero", "operation": "tools", "badPage": 0, "result": "processingFailed" },
+  { "id": "null page", "operation": "tools", "badPage": null, "result": "processingFailed" },
+  { "id": "fractional page", "operation": "tools", "badPage": 1.5, "result": "processingFailed" },
+  { "id": "six matches", "operation": "tools", "tooMany": true, "result": "processingFailed" },
+  { "id": "invalid confirmation flag", "invalidConfirm": false, "result": "invalidCode" },
+  { "id": "null confirmation flag", "invalidConfirm": null, "result": "invalidCode" },
+  { "id": "rejected confirmation", "route": "confirm", "status": 400 },
+  { "id": "expired before confirmation", "route": "confirm", "status": 401 },
+  { "id": "confirm fails then cleans up", "route": "confirm", "status": 503 },
+  {
+    "id": "lost confirmation and failed cleanup",
+    "route": "confirm",
+    "loseConfirm": true,
+    "result": "revocationUnconfirmed"
+  },
+  { "id": "non-204 confirmation", "route": "confirm", "status": 200, "result": "unavailable" },
+  { "id": "pairing code rejected", "route": "pair", "status": 401 },
+  { "id": "invalid input", "status": 400 },
+  { "id": "expired grant", "status": 401 },
+  { "id": "permission denied", "status": 403 },
+  { "id": "one active slot", "status": 409 },
+  { "id": "too large", "status": 413 },
+  { "id": "model unavailable", "status": 422 },
+  { "id": "worker failed", "status": 502 },
+  { "id": "host unavailable", "status": 503 },
+  { "id": "unknown status", "status": 504 },
+  { "id": "UTF-8, reset, final record without newline", "stream": "reset", "result": "ok" },
+  { "id": "incomplete stream", "stream": "eof", "result": "incomplete" },
+  { "id": "null reset", "stream": "badReset", "result": "incomplete" },
+  { "id": "truncated body after done", "truncated": "noLF", "result": "incomplete" },
+  { "id": "truncated body after done and LF", "truncated": "LF", "result": "incomplete" },
+  { "id": "missing terminal HTTP chunk", "truncated": "chunked", "result": "incomplete" },
+  { "id": "worker stopped", "error": "generation_failed" },
+  { "id": "revoked while streaming", "error": "disconnected" },
+  { "id": "unknown terminal error", "error": "future_error" },
+  { "id": "record at byte limit", "stream": "exact", "result": "ok" },
+  { "id": "multibyte record one byte over", "stream": "over", "result": "incomplete" },
+  { "id": "disconnect inside update", "operation": "disconnect", "result": "disconnected" },
+  { "id": "failed revocation can be retried", "operation": "retry", "result": "ok" },
+  { "id": "202 does not confirm revocation", "operation": "retry", "deleteStatus": 202, "result": "ok" },
+  {
+    "id": "delayed denial during upload",
+    "operation": "upload",
+    "route": "transcribe",
+    "delay": 800,
+    "status": 403
+  },
+  {
+    "id": "delayed revocation during upload",
+    "operation": "upload",
+    "route": "transcribe",
+    "delay": 800,
+    "status": 401
+  },
+  { "id": "large upload without access", "operation": "upload", "route": "transcribe", "status": 403 },
+  { "id": "large upload after revocation", "operation": "upload", "route": "transcribe", "status": 401 }
+]

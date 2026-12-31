@@ -1,0 +1,28 @@
+{
+  "status": {
+    "400": "invalidFile",
+    "401": "disconnected",
+    "403": "permissionDenied",
+    "409": "busy",
+    "413": "invalidFile",
+    "422": "modelUnavailable",
+    "502": "processingFailed",
+    "503": "unavailable"
+  },
+  "overrides": {
+    "pair": { "400": "invalidCode", "401": "invalidCode", "413": "invalidCode" },
+    "confirm": {
+      "400": "unavailable",
+      "403": "unavailable",
+      "409": "unavailable",
+      "413": "unavailable",
+      "422": "unavailable",
+      "502": "unavailable"
+    },
+    "generate": { "400": "invalidPrompt", "413": "invalidPrompt" },
+    "image": { "400": "invalidImagePrompt", "413": "invalidImagePrompt" }
+  },
+  "stream": { "disconnected": "disconnected", "generation_failed": "incomplete" },
+  "unknownStatus": "unavailable",
+  "unknownStreamError": "incomplete"
+}

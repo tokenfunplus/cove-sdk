@@ -62,6 +62,7 @@ try {
   await writeFile(join(consumer, "package.json"), JSON.stringify({ private: true, type: "module" }));
   npm(consumer, "install", "--ignore-scripts", tarball);
   await cp("../examples/js/brief", join(consumer, "src"), { recursive: true });
+  await copyFile("test/desktop-consumer.ts", join(consumer, "src/desktop-consumer.ts"));
   execFileSync(
     process.execPath,
     [
@@ -74,6 +75,7 @@ try {
       "ES2022",
       "src/host.ts",
       "src/demo.ts",
+      "src/desktop-consumer.ts",
     ],
     { cwd: consumer, stdio: "inherit" },
   );
@@ -82,7 +84,8 @@ try {
     [
       "--input-type=module",
       "-e",
-      'import { createMockCove } from "@tokenfunplus/cove-sdk/mock"; await createMockCove().ready;',
+      'import { Cove } from "@tokenfunplus/cove-sdk/desktop"; if (typeof Cove.connect !== "function") throw new Error("Missing desktop client.");' +
+        'import { createMockCove } from "@tokenfunplus/cove-sdk/mock"; await createMockCove().ready;',
     ],
     { cwd: consumer },
   );

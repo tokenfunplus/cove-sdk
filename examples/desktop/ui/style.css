@@ -1,0 +1,243 @@
+:root {
+  font:
+    14px -apple-system,
+    system-ui,
+    sans-serif;
+  color: #193d36;
+  background: #f5f8f6;
+  --brand: #226451;
+  --muted: #536a62;
+  --border: #cddbd4;
+  --danger: #a23926;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body,
+section {
+  display: flex;
+  flex-direction: column;
+}
+body {
+  max-width: 860px;
+  height: 100vh;
+  margin: 0 auto;
+  padding: 22px 28px;
+  --space: 17px;
+  --control: 38px;
+}
+header,
+.row,
+button,
+#connection {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header {
+  padding-bottom: var(--space);
+  border-bottom: 1px solid #dbe6e0;
+}
+h1 {
+  font-size: 21px;
+  letter-spacing: -0.6px;
+  margin: 0;
+}
+#host {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+#connection {
+  font-size: 12px;
+  margin-left: auto;
+  color: var(--muted);
+  gap: 6px;
+}
+#connection::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: #83958e;
+  border-radius: 50%;
+}
+#connection.active::before {
+  background: #25805e;
+}
+#connection.warning::before {
+  background: var(--danger);
+}
+label,
+h2 {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: var(--space) 0 7px;
+}
+input,
+textarea,
+select,
+#output {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  padding: 9px 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  line-height: 1.5;
+  color: inherit;
+  box-shadow: 0 1px 2px #14433206;
+}
+input,
+select,
+button {
+  height: var(--control);
+}
+input,
+select {
+  padding-block: 0;
+}
+textarea {
+  height: clamp(70px, 16vh, 180px);
+  resize: none;
+}
+::placeholder,
+#output:empty::before {
+  color: #6a7d76;
+}
+:focus-visible {
+  outline: 2px solid #448777;
+  outline-offset: 2px;
+}
+small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+#hint,
+#sessionHint {
+  margin-top: 6px;
+}
+#counter {
+  margin: var(--space) 0 7px auto;
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  margin-top: 10px;
+  justify-content: space-between;
+}
+button {
+  flex: none;
+  border: 0;
+  border-radius: 9px;
+  padding: 0 17px;
+  font: inherit;
+  font-weight: 600;
+  color: white;
+  background: var(--brand);
+  justify-content: center;
+}
+button:enabled:hover {
+  cursor: pointer;
+  background: #164739;
+}
+button:disabled {
+  background: #dce6e1;
+  color: #596d65;
+}
+.secondary {
+  background: white;
+  color: var(--brand);
+  border: 1px solid var(--border);
+}
+.secondary:enabled:hover {
+  background: #e8f2ec;
+}
+#refresh {
+  padding: 0;
+  width: var(--control);
+}
+#cancel {
+  min-width: 112px;
+}
+#cancel:enabled {
+  background: var(--danger);
+}
+.warning {
+  color: var(--danger);
+}
+#closeFailure {
+  margin: auto;
+  width: min(432px, 100%);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 23px;
+  background: white;
+  box-shadow: 0 8px 30px #173b3412;
+}
+#closeFailure h2 {
+  margin: 0;
+  font-size: 17px;
+}
+#closeFailure p {
+  line-height: 1.55;
+  margin: 12px 0 20px;
+  color: var(--muted);
+}
+#closeFailure .row:last-child {
+  justify-content: flex-end;
+}
+#closeFailure button:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+#forceQuit:enabled {
+  color: var(--danger);
+}
+#forceQuit:enabled:hover {
+  background: #fff3ef;
+}
+section {
+  flex: 1;
+  min-height: 66px;
+}
+#output {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+#output:empty::before {
+  content: "Your draft will appear here.";
+}
+@media (max-height: 540px) {
+  body {
+    padding: 12px 18px;
+    --space: 10px;
+    --control: 34px;
+  }
+  header svg {
+    width: 30px;
+    height: 30px;
+  }
+  h1 {
+    font-size: 19px;
+  }
+  textarea {
+    height: 68px;
+  }
+  .actions {
+    margin-top: 8px;
+  }
+}

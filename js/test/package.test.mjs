@@ -31,6 +31,7 @@ test("clean typecheck and npm pack preserve sibling outputs and only ship SDK fi
     "package.json",
     "tsconfig.json",
     "tsconfig.build.json",
+    "tsconfig.desktop.json",
     "README.md",
     "API.md",
   ]) {
@@ -61,6 +62,10 @@ test("clean typecheck and npm pack preserve sibling outputs and only ship SDK fi
     "README.md",
     "dist/LICENSE",
     "dist/contract.d.ts",
+    "dist/desktop-error.d.ts",
+    "dist/desktop-mac.d.ts",
+    "dist/desktop.d.ts",
+    "dist/desktop.js",
     "dist/index.d.ts",
     "dist/index.js",
     "dist/methods.d.ts",

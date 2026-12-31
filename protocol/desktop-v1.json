@@ -1,0 +1,30 @@
+{
+  "prefix": "/api/desktop/v1/",
+  "headers": { "X-Cove-Desktop": "1" },
+  "pairHeaders": { "X-Cove-Pair-Confirmation": "1" },
+  "timeoutsSeconds": { "code": 300, "confirmation": 30, "grant": 43200 },
+  "limits": {
+    "connections": 8,
+    "operationsPerConnection": 1,
+    "pairBytes": 1024,
+    "jsonBytes": 4194304,
+    "recordBytesExcludingLF": 1048576,
+    "streamBytes": 8388608,
+    "answerBytes": 131072,
+    "fileBytes": 4194304,
+    "audioBytes": 16777216,
+    "pngBytes": 2097152
+  },
+  "routes": {
+    "pair": { "method": "POST", "status": 201, "body": "pair", "reply": "grant" },
+    "confirm": { "method": "POST", "status": 204 },
+    "models": { "method": "GET", "status": 200, "reply": "models" },
+    "tools": { "method": "GET", "status": 200, "reply": "tools" },
+    "generate": { "method": "POST", "status": 200, "body": "generate", "stream": "event" },
+    "ocr": { "method": "POST", "status": 200, "body": "file", "reply": "text" },
+    "transcribe": { "method": "POST", "status": 200, "body": "transcribe", "reply": "text" },
+    "image": { "method": "POST", "status": 200, "body": "image", "reply": "png" },
+    "search": { "method": "POST", "status": 200, "body": "search", "reply": "matches" },
+    "connection": { "method": "DELETE", "status": 204 }
+  }
+}

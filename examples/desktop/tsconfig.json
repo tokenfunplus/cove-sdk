@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "typeRoots": ["../../js/node_modules/@types"],
+    "types": ["node"],
+    "paths": { "@tokenfunplus/cove-sdk/desktop": ["../../js/dist/desktop.d.ts"] }
+  },
+  "include": ["*.ts"]
+}

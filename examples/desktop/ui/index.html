@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src ipc: http://ipc.localhost; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Local Draft</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./main.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 40 40" width="38" height="38" fill="none" aria-hidden="true">
+        <rect width="40" height="40" rx="12" fill="#265C51" />
+        <path d="M8 25h24l-6 6H14zM21 8l10 14H21z" fill="#fff" />
+        <path d="M18 12v10H9z" fill="#BDEAAB" />
+      </svg>
+      <h1>Local Draft</h1>
+      <span id="host"></span>
+      <span id="connection"></span>
+    </header>
+    <form autocomplete="off">
+      <div id="pairing">
+        <label for="code">Desktop code</label>
+        <div class="row">
+          <input
+            id="code"
+            type="password"
+            autocomplete="off"
+            maxlength="100"
+            placeholder="Paste a one-time code"
+            required
+            aria-describedby="hint"
+          />
+          <button id="connect" type="button" disabled>Connect</button>
+        </div>
+        <small id="hint">Get a code in Cove → Settings → General → Desktop apps.</small>
+      </div>
+      <div id="session" hidden>
+        <label for="model">Local model</label>
+        <div class="row">
+          <select id="model"></select>
+          <button
+            id="refresh"
+            aria-label="Refresh models"
+            title="Refresh models"
+            class="secondary"
+            type="button"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="17"
+              height="17"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 5v5h-5M4 19v-5h5M4.5 9a8 8 0 0 1 15.5 1M19.5 15A8 8 0 0 1 4 14" />
+            </svg>
+          </button>
+          <button id="disconnect" class="secondary" type="button">Disconnect</button>
+        </div>
+        <small id="sessionHint">Stays connected until you disconnect or quit.</small>
+      </div>
+      <div class="row">
+        <label for="prompt">Prompt</label>
+        <small id="counter">0 / 12,000</small>
+      </div>
+      <textarea
+        id="prompt"
+        rows="3"
+        placeholder="What would you like to write?"
+        required
+        aria-describedby="counter"
+      ></textarea>
+      <div class="row actions">
+        <small id="status" role="status"></small>
+        <button id="generate" disabled type="submit">
+          <svg
+            viewBox="0 0 20 20"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m2 8 16-6-6 16-3-7-7-3Zm7 3 9-9" />
+          </svg>
+          Generate
+        </button>
+        <button id="cancel" type="button" hidden>Stop</button>
+      </div>
+    </form>
+    <section aria-labelledby="draft">
+      <h2 id="draft">Draft</h2>
+      <div id="output" tabindex="0" role="region" aria-labelledby="draft"></div>
+    </section>
+    <div id="closeFailure" hidden>
+      <div class="row">
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          class="warning"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 7v6m0 4h.01" />
+        </svg>
+        <h2 id="closeTitle" tabindex="-1">Access may still be active</h2>
+      </div>
+      <p id="closeMessage" role="alert"></p>
+      <div class="row">
+        <button id="forceQuit" class="secondary" type="button">Quit anyway</button>
+        <button id="retryQuit" type="button">Retry disconnect</button>
+      </div>
+    </div>
+  </body>
+</html>

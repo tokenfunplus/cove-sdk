@@ -4,7 +4,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "description": "TypeScript bindings and local test tools for Cove Mini Apps",
+  "description": "TypeScript bindings for Cove Mini Apps and native Node.js desktop clients",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -19,6 +19,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./desktop": {
+      "types": "./dist/desktop.d.ts",
+      "node": "./dist/desktop.js"
+    },
     "./mock": {
       "types": "./dist/mock.d.ts",
       "default": "./dist/mock.js"
@@ -28,6 +32,10 @@
     "API.md",
     "dist/index.js",
     "dist/index.d.ts",
+    "dist/desktop.js",
+    "dist/desktop.d.ts",
+    "dist/desktop-error.d.ts",
+    "dist/desktop-mac.d.ts",
     "dist/mock.js",
     "dist/mock.d.ts",
     "dist/methods.d.ts",
@@ -37,7 +45,7 @@
   "packageManager": "pnpm@10.11.0",
   "scripts": {
     "build": "node scripts/build.mjs && node scripts/build-example.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.desktop.json --noEmit",
     "typecheck:dist": "tsc -p test/tsconfig.json",
     "test": "pnpm build && node --test test/*.test.mjs",
     "check": "pnpm typecheck && pnpm test && pnpm typecheck:dist && node scripts/api-docs.mjs --check && pnpm format:check",
@@ -50,6 +58,8 @@
     "format:check": "prettier --check src scripts test ../examples/js '../create-cove-app/*.mjs' ../create-cove-app/package.json"
   },
   "devDependencies": {
+    "@types/node": "24.19.5",
+    "ajv": "8.21.0",
     "esbuild": "0.28.2",
     "jsdom": "31.3.0",
     "playwright-core": "1.56.1",

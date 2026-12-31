@@ -1,0 +1,7 @@
+{
+  "name": "cove-electron-example",
+  "private": true,
+  "main": "main.mjs",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "45.8.3" }
+}
