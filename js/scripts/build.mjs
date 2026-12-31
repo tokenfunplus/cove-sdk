@@ -8,8 +8,17 @@ process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 const license = await readFile("../LICENSE", "utf8");
 // Other build steps own the host script, examples and packed .coveapp files.
 // Overwrite package outputs in place. package.json lists each file to ship.
-execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], {
-  stdio: "inherit",
+// Node globals are intentionally absent from the browser and host type checks.
+for (const config of ["tsconfig.build.json", "tsconfig.desktop.json"]) {
+  execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", config], { stdio: "inherit" });
+}
+await build({
+  entryPoints: ["src/desktop.ts"],
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  target: "es2022",
+  outdir: "dist",
 });
 await build({
   entryPoints: ["src/index.ts", "src/mock.ts"],

@@ -1,6 +1,7 @@
 # Cove SDK
 
-Build Mini Apps that run inside Cove. The JavaScript SDK lets an App use the
+Build [standalone desktop apps](#desktop-apps) that use Cove on the same Mac,
+or build Mini Apps that run inside Cove. The JavaScript SDK lets a Mini App use the
 host's local models, per-copy SQLite database, reviewed device tools and Chat
 drafts. The host owns permissions, model selection and storage.
 
@@ -19,6 +20,57 @@ drafts. The host owns permissions, model selection and storage.
 | [Brief](examples/js/brief) | A working Mini App that summarizes notes locally and adds reviewed text to Chat |
 | [Translator](examples/js/translator) | A minimal local AI example with language selection, cancellation and an offline sample |
 | [Release guide](RELEASING.md) | Versioning, verification and the Cove integration procedure |
+
+## Desktop apps
+
+Keep a build of Cove with **Settings → General → Desktop apps** running on
+the same Mac. Install a local model under **On this Mac**. Name a connection,
+enable just the tools the app needs and enter the code in a trusted client.
+The name is a label. The first client to redeem the code gets access.
+
+| Client | Start from this checkout |
+| --- | --- |
+| [Swift](Sources/CoveSDK) | Add this directory as a local Swift package and import `CoveSDK`. Run `make build-desktop` for the [Local Draft](examples/swift/LocalDraft) app. |
+| [Python 3.9+](python) | In a virtual environment, run `python -m pip install ./python`, then `cove-desktop generate` or [read and summarize](examples/python/read_and_summarize.py) with OCR enabled. |
+| [Node.js / TypeScript](js/src/desktop.ts) | Run `make install build`. Install the local `js` package in the consuming project. Import `Cove` from `@tokenfunplus/cove-sdk/desktop` in the native process. |
+| [Rust](rust) | Add the local crate with `cargo add --path /path/to/cove-sdk/rust`. Use `cove_desktop::AsyncCove::connect(&code).await` in async code or `cove_desktop::Cove::connect(&code)` on a worker thread. |
+| [Tauri](examples/desktop/tauri) | Run `make tauri` with Cargo. Connect once, choose a local text model and stream drafts through the async Rust SDK. Stop restores the last complete draft. If quitting fails to release access, retry or revoke it in Cove before choosing Quit anyway. No Node.js runtime is needed. |
+| [Electron](examples/desktop/electron) | Run `make install`, then `make electron`. This demo uses the first ready text model and disconnects after each draft. |
+
+Codes are single-use and expire after five minutes. A connection lasts up
+to twelve hours or until revoked or Cove restarts. Keep the code and bearer
+out of logs and storage. Each CLI invocation uses a new code. Run
+`cove-desktop --help` for file formats and commands. For multiple calls,
+keep the client returned by `Cove.connect` and disconnect when finished.
+Current clients automatically confirm pairing. Cove releases unconfirmed
+reservations after 30 seconds. Legacy clients and hosts can still pair in
+one step. After revocation or disconnect, create a new client. If disconnect
+fails, the old client can only retry disconnection. If pairing reports
+`revocationUnconfirmed` (`revocation_unconfirmed` in Python), revoke the
+connection in Cove under Settings → General → Desktop apps.
+
+A connection can run one operation at a time. Streaming updates contain the
+whole answer so far. Cancel the Swift task, call `cancel()` in Rust or Python, or pass
+an `AbortSignal` in Node.js. In Rust, pass a `CancellationToken` to
+`connect_with_cancel` to cancel pairing or the entire session. To cancel just
+one operation, pass a separate token to its `_with_cancel` method, such as
+`models_with_cancel` or `generate_stream_with_cancel`. Call
+`disconnect()` to release a paired session. Use `tools()` to discover grants and installed
+models for OCR, transcription, image generation and single-document search.
+These tools process only app-supplied data. Pairing grants no access to chat
+history or the document library. App storage is unencrypted and survives
+revocation. Only open a Quick Panel draft after user review.
+
+Use Node.js 24, pnpm 10, Python 3.9+, Swift 6 and Rust with Cargo on macOS
+for `make test-desktop`. This includes `make test-conformance`, which runs
+the four clients against the same [v1 protocol](protocol/desktop-v1.json),
+[schema](protocol/desktop-v1.schema.json), [error mappings](protocol/errors.json)
+and [test cases](protocol/fixtures/cases.json). Set `COVE_BINARY` to the
+path of a built `cove-local-service` to test the host in a temporary data
+directory as well. With uv installed,
+`make package-desktop` builds local app bundles in `.build/` and a wheel and
+standalone Python CLI in `python/dist/`. Run `npm pack` in `js/` for the
+Node.js package. Archives under `bindings/` target the Mini App runtime.
 
 ## Create a Mini App
 

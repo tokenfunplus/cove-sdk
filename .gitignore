@@ -4,3 +4,11 @@ dist/
 *.coveapp
 *.tsbuildinfo
 .DS_Store
+
+.build/
+.swiftpm/
+
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/

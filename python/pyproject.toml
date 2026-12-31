@@ -1,0 +1,15 @@
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[project]
+name = "cove-desktop"
+version = "0.1.0"
+description = "Use local models from a paired desktop app while Cove is running"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.scripts]
+cove-desktop = "cove_desktop.__main__:main"
