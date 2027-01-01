@@ -120,7 +120,7 @@ final class DesktopTransport: Sendable {
             guard let http = response as? HTTPURLResponse else { throw CoveError.unavailable }
             try Self.check(http.statusCode, route: route)
             if route == "connection" || route == "confirm" { return Data() }
-            let limit = route == "pair" ? 1024 : 4 << 20
+            let limit = route == "pair" ? 1024 : (route == "speech" ? 17 : 4) << 20
             guard response.expectedContentLength <= limit else { throw CoveError.unavailable }
             return try await withTaskCancellationHandler {
                 var data = Data()

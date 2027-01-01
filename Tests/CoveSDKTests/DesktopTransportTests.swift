@@ -589,3 +589,27 @@ final class DesktopConnectionTests: XCTestCase {
         try await client.disconnect()
     }
 }
+
+extension DesktopTransportTests {
+    func testMediaTools() async throws {
+        var audio = Data(repeating: 0, count: 44)
+        audio.replaceSubrange(0..<4, with: "RIFF".utf8)
+        audio.replaceSubrange(8..<12, with: "WAVE".utf8)
+        let transport = DesktopStub.transport(port: 45081,
+            Reply(chunks: [try JSONEncoder().encode(["wav_base64": audio])]),
+            Reply(chunks: [Data(#"{"text":"Toolbar"}"#.utf8)]),
+            Reply(chunks: [Data(#"{"words":[{"text":"Hello","start":0,"end":0.5}]}"#.utf8)]),
+            Reply(chunks: [Data(#"{"words":[{"text":"bad","start":1,"end":0.5}]}"#.utf8)]))
+        let client = Cove(transport: transport, token: "test")
+        let voice = try await client.synthesizeSpeech("Hello", modelID: "voice", language: .english)
+        XCTAssertEqual(audio, voice)
+        let answer = try await client.describeImage(Data([137,80,78,71,13,10,26,10]), prompt: "What?", modelID: "vision")
+        XCTAssertEqual(answer, "Toolbar")
+        let intervals = try await client.timedSpeech(audio, name: "movie.wav", modelID: "word-timing-en_US")
+        XCTAssertEqual(intervals.first?.end, 0.5)
+        do {
+            _ = try await client.timedSpeech(audio, name: "movie.wav", modelID: "word-timing-en_US")
+            XCTFail("Invalid times were accepted")
+        } catch CoveError.processingFailed {}
+    }
+}
