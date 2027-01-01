@@ -176,3 +176,15 @@ audio files, browser tabs and reviewed reply edits. Test individual methods with
 A paired phone, an inline view and a desktop panel can expose different methods.
 
 [MIT license](LICENSE)
+
+### Local media tools for Swift
+
+Pair with a host offering the relevant optional desktop permissions. Use
+`try await cove.tools()` and inspect `models(for:)` for each capability.
+A previous host or an unapproved grant has no ready models for that operation.
+
+- `.speech` provides `synthesizeSpeech(_:modelID:language:)` for a short local WAV reading of up to 480 characters. Choose English, Chinese or Japanese explicitly.
+- `.vision` provides `describeImage(_:prompt:modelID:)` for a PNG up to 4 MiB and a question up to 1,000 characters.
+- `.timing` provides `timedSpeech(_:name:modelID:)`. Each SpeechInterval contains text and start and end times in seconds relative to the supplied audio. Timing locales depend on installed macOS speech resources. Plain transcription remains available separately.
+
+Keep each operation sequential on a connection. The host uses local models only.

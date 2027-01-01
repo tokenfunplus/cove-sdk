@@ -1,7 +1,7 @@
 import Foundation
 
 public enum DesktopCapability: String, Sendable, CaseIterable {
-    case ocr, transcribe, image, search
+    case ocr, transcribe, image, search, speech, vision, timing
 }
 
 public struct DesktopTools: Decodable, Sendable {
@@ -108,7 +108,7 @@ extension Cove {
         guard try await tools().capabilities.contains(tool) else { throw CoveError.permissionDenied }
     }
 
-    private func runTool<T: Decodable>(
+    func runTool<T: Decodable>(
         _ tool: DesktopCapability, _ body: [String: String], fileSize: Int = 0
     ) async throws -> T {
         // An early rejection can close the socket while URLSession is uploading.
@@ -136,11 +136,11 @@ extension Cove {
         let allowed: [String]
         switch tool {
         case .ocr: allowed = ["png", "jpeg", "jpg", "pdf"]
-        case .transcribe: allowed = ["wav", "m4a", "mp3", "aac", "aiff", "caf", "flac"]
+        case .transcribe, .timing: allowed = ["wav", "m4a", "mp3", "aac", "aiff", "caf", "flac"]
         case .search: allowed = ["txt", "md", "markdown", "pdf"]
-        case .image: throw CoveError.invalidFile
+        case .image, .vision, .speech: throw CoveError.invalidFile
         }
-        let limit = (tool == .transcribe ? 16 : 4) << 20
+        let limit = (tool == .transcribe || tool == .timing ? 16 : 4) << 20
         guard allowed.contains(ext), !data.isEmpty, data.count <= limit else { throw CoveError.invalidFile }
         guard validText(modelID, limit: 255) else { throw CoveError.modelUnavailable }
         // The service only needs a format hint. Keep even the original basename on the client.
